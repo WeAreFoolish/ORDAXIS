@@ -36,7 +36,7 @@ export class ApiError extends Error {
 }
 
 export interface ApiEvent {
-  type: "revision" | "session" | "run";
+  type: "revision" | "session" | "run" | "deleted";
   id: string;
   revision?: number;
   hash?: string;
@@ -51,8 +51,8 @@ export class Api {
   private runs = new Map<string, Run>();
   private seq = 0;
   private listeners: ((e: ApiEvent) => void)[] = [];
-  private cache = new Map<string, CheckResult>();
-  private layoutCache = new Map<string, LayoutResult>();
+  private cache = new Map<string, string>();
+  private layoutCache = new Map<string, string>();
 
   constructor(store: Store) {
     this.store = store;
@@ -112,6 +112,8 @@ export class Api {
         return this.patch(this.id(params), params);
       case "graph.revert":
         return this.revert(this.id(params), this.int(params, "revision", 1, 2_147_483_647, 1));
+      case "graph.delete":
+        return this.graphDelete(params);
       case "graph.create":
         return this.create(params);
       case "graph.diff":
@@ -207,20 +209,22 @@ export class Api {
   checkOf(program: Program): CheckResult {
     const key = programHash(program);
     const hit = this.cache.get(key);
-    if (hit) return hit;
+    // Serialized snapshots keep derived observations immutable at the API
+    // boundary: mutating a returned view/check cannot poison later calls.
+    if (hit !== undefined) return JSON.parse(hit) as CheckResult;
     const c = checkProgram(program);
     if (this.cache.size > 60) this.cache.clear();
-    this.cache.set(key, c);
+    this.cache.set(key, JSON.stringify(c));
     return c;
   }
 
   private renderLayout(rec: { program: Program; hash: string }, unit: string, lang: Lang, depth: number): LayoutResult {
     const key = `${rec.hash}|${unit}|${lang}|${depth}`;
     const hit = this.layoutCache.get(key);
-    if (hit) return hit;
+    if (hit !== undefined) return JSON.parse(hit) as LayoutResult;
     const l = layout(rec.program, unit, lang, depth);
     if (this.layoutCache.size > 64) this.layoutCache.clear();
-    this.layoutCache.set(key, l);
+    this.layoutCache.set(key, JSON.stringify(l));
     return l;
   }
 
@@ -501,6 +505,27 @@ export class Api {
     } catch (e) {
       const msg = (e as Error).message;
       throw new ApiError("E-RENAME", msg, `重命名被拒绝：${msg}`);
+    }
+  }
+
+  private graphDelete(p: Record<string, unknown>): Record<string, unknown> {
+    const id = this.id(p);
+    if (id === SELF_ID || id === "system") throw new ApiError("E-RESERVED", `${id} is reserved and cannot be deleted`, `${id} 是保留编号，不能删除`);
+    if (p.confirm !== true) {
+      throw new ApiError("E-CONFIRM", "deleting a program requires explicit confirm: true", "删除程序需要显式 confirm: true");
+    }
+    const rec = this.store.get(id);
+    if (!rec) throw new ApiError("E-NOT-FOUND", `no such program: ${id}`, `不存在该程序：${id}`);
+    const trash = p.trash === true;
+    try {
+      const out = this.store.deleteProgram(id, { trash });
+      this.cache.clear();
+      this.layoutCache.clear();
+      this.emit({ type: "deleted", id });
+      return { deleted: id, trashed: out.trashed, recoverable: out.trashed !== null, sessionCleared: out.sessionCleared };
+    } catch (e) {
+      const msg = (e as Error).message;
+      throw new ApiError("E-DELETE", msg, `无法删除程序：${msg}`);
     }
   }
 

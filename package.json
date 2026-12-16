@@ -3,7 +3,7 @@
   "version": "5.4.2",
   "private": true,
   "type": "module",
-  "description": "ORDAXIS \u2014 a general-purpose, graph-native programming system",
+  "description": "ORDAXIS — a general-purpose, graph-native programming system",
   "engines": {
     "node": ">=26.0.0"
   },
@@ -18,11 +18,9 @@
     "doctor": "node --no-warnings src/main.ts doctor",
     "capture": "node --no-warnings scripts/capture.ts",
     "deb": "bash scripts/build-deb.sh",
-    "lint:docs": "node scripts/check-docs.ts",
-    "search:demo": "node --no-warnings projects/search-engine/src/cli.ts demo",
-    "search:acceptance": "node --no-warnings projects/search-engine/acceptance.ts"
+    "lint:docs": "node scripts/check-docs.ts"
   },
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "npm@11.21.3",
   "devDependencies": {
     "typescript": "7.0.2"
   }

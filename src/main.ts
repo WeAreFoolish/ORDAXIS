@@ -61,6 +61,7 @@ ordaxis search <query> [--json]                                 project-wide sea
 ordaxis refactor <rename-unit|rename-var-all> <from> <to> [--apply]  preview/apply project-wide rename
 ordaxis diff <id> [--from N] [--to N] [--json]                  structural revision diff + impact
 ordaxis rename <id> --new-id ID [--title EN --title-zh ZH]      rename a program
+ordaxis delete <id> --yes [--trash]                            delete a program (--trash keeps a recoverable copy)
 ordaxis view    <id> [--unit U] [--lang en|zh]                  textual silhouette
 ordaxis layout  <id> [--unit U] [--depth 0-3] [--lang en|zh]    derived drawing (JSON)
 ordaxis patch   <id> --ops '<json array>' [--note TEXT]         apply graph edits
@@ -200,6 +201,15 @@ function main(): void {
         if (typeof flags.title === "string") params.title = { en: flags.title, zh: typeof flags["title-zh"] === "string" ? flags["title-zh"] : flags.title };
         const out = api.call("graph.rename", params) as { id: string; revision: number; hash: string };
         process.stdout.write(`renamed → ${out.id} · revision ${out.revision} · ${out.hash.slice(0, 12)}\n`);
+        return;
+      }
+      case "delete": {
+        const api = apiFrom(flags);
+        const id = _[1] ?? "";
+        if (!id) fail("a program id is required", "usage: ordaxis delete <id> --yes [--trash]");
+        if (flags.yes !== true) fail("deletion requires explicit confirmation", "usage: ordaxis delete <id> --yes [--trash]");
+        const out = api.call("graph.delete", { id, confirm: true, trash: flags.trash === true }) as { deleted: string; trashed: string | null; sessionCleared: boolean };
+        process.stdout.write(`deleted ${out.deleted}${out.trashed ? " → trash" : ""}${out.sessionCleared ? " · session references cleared" : ""}\n`);
         return;
       }
       case "view": {
@@ -535,6 +545,19 @@ function doctor(): void {
   const manifest = readManifest("");
   rows.push(["release manifest", !!manifest.version, manifest.version ? `version ${manifest.version}` : "release.json missing"]);
   rows.push(["desktop launcher", has("bin/ordaxis-launcher") && has("packaging/ordaxis.desktop"), "bin/ordaxis-launcher · packaging/ordaxis.desktop"]);
+  const legacyDir = path.join(process.env.ORDAXIS_LEGACY_PREFIX ?? "/usr/local", "lib", "ordaxis");
+  const legacyBin = path.join(process.env.ORDAXIS_LEGACY_PREFIX ?? "/usr/local", "bin", "ordaxis");
+  if (fs.existsSync(legacyDir) || fs.existsSync(legacyBin)) {
+    let legacyVer = "unknown";
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(legacyDir, "package.json"), "utf8")) as { version?: string };
+      if (pkg.version) legacyVer = pkg.version;
+    } catch { /* absent */ }
+    const same = path.resolve(legacyDir) === path.resolve(ROOT);
+    if (!same || legacyVer !== VERSION) {
+      process.stdout.write(`WARN  ${"legacy installation".padEnd(36)} ${legacyDir} reports ${legacyVer}; this runtime is ${VERSION}.\n      Run sudo ./install.sh to replace it or sudo ./uninstall.sh to remove it.\n`);
+    }
+  }
   for (const [name, ok, detail] of rows) process.stdout.write(`${ok ? "OK  " : "FAIL"} ${name.padEnd(36)} ${detail}\n`);
   const bad = rows.filter((r) => !r[1]);
   if (bad.length) {

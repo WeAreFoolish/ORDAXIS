@@ -83,6 +83,7 @@ declare module "node:fs" {
     size: number;
     mode: number;
     mtimeMs: number;
+    ctimeMs: number;
   }
   const fs: {
     readFileSync(path: string, encoding: "utf8"): string;

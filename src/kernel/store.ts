@@ -130,10 +130,24 @@ function cloneRecord(rec: GraphRecord): GraphRecord {
   };
 }
 
-function sleepSpin(ms: number): void {
-  const until = Date.now() + ms;
-  while (Date.now() < until) { /* short lock retry spin */ }
+function sleepSync(ms: number): void {
+  // Block without burning CPU while another process holds the store lock.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
+
+function pidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as { code?: string }).code === "EPERM";
+  }
+}
+
+type JournalOp =
+  | { kind: "dir"; oldDir: string; stageDir: string; backupDir: string; hadOld: boolean }
+  | { kind: "file"; dest: string; tmp: string; backup: string; hadOld: boolean };
 
 interface CacheEntry {
   rec: GraphRecord;
@@ -164,35 +178,220 @@ export class Store {
   private withLock<T>(fn: () => T): T {
     fs.mkdirSync(this.dir, { recursive: true, mode: 448 });
     const lockPath = path.join(this.dir, ".lock");
-    const start = Date.now();
+    const ownerFile = path.join(lockPath, "owner.json");
+    const token = `${process.pid}-${Date.now()}-${tempSuffix()}`;
+    const started = Date.now();
     while (true) {
       try {
         fs.mkdirSync(lockPath);
         break;
       } catch {
-        if (Date.now() - start > 20_000) {
-          try {
-            const st = fs.statSync(lockPath);
-            if (Date.now() - st.mtimeMs > 30_000) {
-              fs.rmSync(lockPath, { recursive: true, force: true });
+        let stale = false;
+        try {
+          const info = JSON.parse(fs.readFileSync(ownerFile, "utf8")) as { pid?: unknown };
+          if (typeof info.pid === "number" && info.pid > 0) {
+            // A live owner is never evicted by age alone: long imports and
+            // refactors are safe. A dead owner (crashed process) is reclaimed.
+            stale = info.pid !== process.pid && !pidAlive(info.pid);
+          } else {
+            try {
+              const st = fs.statSync(lockPath);
+              stale = Date.now() - st.mtimeMs > 30_000;
+            } catch {
               continue;
             }
-          } catch {
-            /* another process may have released it */
           }
-          if (Date.now() - start > 25_000) throw new Error("store is busy: could not acquire lock");
+        } catch {
+          // Lock directory exists but owner metadata is not written yet (or
+          // came from an older version). Only reclaim it when it is old.
+          try {
+            const st = fs.statSync(lockPath);
+            stale = Date.now() - st.mtimeMs > 30_000;
+          } catch {
+            continue;
+          }
         }
-        sleepSpin(4);
+        if (stale) {
+          const stalePath = path.join(this.dir, `.lock-stale-${tempSuffix()}`);
+          try {
+            fs.renameSync(lockPath, stalePath);
+            fs.rmSync(stalePath, { recursive: true, force: true });
+          } catch {
+            /* another waiter reclaimed it first */
+          }
+          continue;
+        }
+        if (Date.now() - started > 25_000) throw new Error("store is busy: could not acquire lock");
+        sleepSync(10);
       }
     }
     try {
+      fs.writeFileSync(ownerFile, JSON.stringify({ pid: process.pid, token, started }));
+      try { fs.chmodSync(ownerFile, 384); } catch { /* best effort */ }
+      this.recoverPendingJournal();
       return fn();
     } finally {
       try {
-        fs.rmSync(lockPath, { recursive: true, force: true });
+        let mine = true;
+        try {
+          const info = JSON.parse(fs.readFileSync(ownerFile, "utf8")) as { token?: unknown };
+          if (typeof info.token === "string" && info.token !== token) mine = false;
+        } catch {
+          /* missing metadata; we still own the directory unless stolen */
+        }
+        if (mine && fs.existsSync(lockPath)) fs.rmSync(lockPath, { recursive: true, force: true });
       } catch {
         /* lock already gone */
       }
+    }
+  }
+
+  /** Async lock-wait used by the HTTP transport so SSE/health stay responsive while another process writes. */
+  async waitForLock(timeoutMs = 25_000): Promise<void> {
+    const lockPath = path.join(this.dir, ".lock");
+    const ownerFile = path.join(lockPath, "owner.json");
+    const started = Date.now();
+    while (true) {
+      if (!fs.existsSync(lockPath)) return;
+      let stale = false;
+      try {
+        const info = JSON.parse(fs.readFileSync(ownerFile, "utf8")) as { pid?: unknown };
+        if (typeof info.pid === "number" && info.pid > 0) stale = info.pid !== process.pid && !pidAlive(info.pid);
+        else {
+          try {
+            const st = fs.statSync(lockPath);
+            stale = Date.now() - st.mtimeMs > 30_000;
+          } catch {
+            continue;
+          }
+        }
+      } catch {
+        try {
+          const st = fs.statSync(lockPath);
+          stale = Date.now() - st.mtimeMs > 30_000;
+        } catch {
+          continue;
+        }
+      }
+      if (stale) {
+        const stalePath = path.join(this.dir, `.lock-stale-${tempSuffix()}`);
+        try {
+          fs.renameSync(lockPath, stalePath);
+          fs.rmSync(stalePath, { recursive: true, force: true });
+        } catch {
+          /* another waiter reclaimed it first */
+        }
+        continue;
+      }
+      if (Date.now() - started > timeoutMs) throw new Error("store is busy: could not acquire lock");
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    }
+  }
+
+  private absInStore(rel: string): string {
+    const abs = path.resolve(this.dir, rel);
+    const root = path.resolve(this.dir);
+    if (abs !== root && !abs.startsWith(root + path.sep)) throw new Error("journal path escapes store: " + rel);
+    return abs;
+  }
+
+  private relInStore(abs: string): string {
+    return path.relative(this.dir, abs).split(path.sep).join("/");
+  }
+
+  private journalFile(): string {
+    return path.join(this.dir, "staging", "journal.json");
+  }
+
+  private writeJournal(ops: JournalOp[]): void {
+    this.writeJson(this.journalFile(), ops);
+  }
+
+  private applyJournal(ops: JournalOp[]): void {
+    for (const op of ops) {
+      if (op.kind === "dir") {
+        const oldDir = this.absInStore(op.oldDir);
+        const stageDir = this.absInStore(op.stageDir);
+        const backupDir = this.absInStore(op.backupDir);
+        fs.mkdirSync(path.dirname(oldDir), { recursive: true, mode: 448 });
+        if (op.hadOld && fs.existsSync(oldDir)) fs.renameSync(oldDir, backupDir);
+        if (fs.existsSync(stageDir)) fs.renameSync(stageDir, oldDir);
+      } else {
+        const dest = this.absInStore(op.dest);
+        const tmp = this.absInStore(op.tmp);
+        const backup = this.absInStore(op.backup);
+        fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 448 });
+        if (op.hadOld && fs.existsSync(dest)) fs.renameSync(dest, backup);
+        if (fs.existsSync(tmp)) fs.renameSync(tmp, dest);
+      }
+    }
+  }
+
+  private rollbackJournal(ops: JournalOp[]): void {
+    for (const op of [...ops].reverse()) {
+      try {
+        if (op.kind === "dir") {
+          const oldDir = this.absInStore(op.oldDir);
+          const stageDir = this.absInStore(op.stageDir);
+          const backupDir = this.absInStore(op.backupDir);
+          if (fs.existsSync(backupDir)) {
+            if (fs.existsSync(oldDir)) fs.rmSync(oldDir, { recursive: true, force: true });
+            fs.renameSync(backupDir, oldDir);
+          } else if (!op.hadOld && fs.existsSync(oldDir)) {
+            fs.rmSync(oldDir, { recursive: true, force: true });
+          }
+          if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true });
+        } else {
+          const dest = this.absInStore(op.dest);
+          const tmp = this.absInStore(op.tmp);
+          const backup = this.absInStore(op.backup);
+          if (fs.existsSync(backup)) {
+            if (fs.existsSync(dest)) fs.rmSync(dest, { force: true });
+            fs.renameSync(backup, dest);
+          } else if (!op.hadOld && fs.existsSync(dest)) {
+            fs.rmSync(dest, { force: true });
+          }
+          if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+        }
+      } catch {
+        /* best effort per operation */
+      }
+    }
+  }
+
+  private finishJournal(ops: JournalOp[]): void {
+    for (const op of ops) {
+      const paths = op.kind === "dir" ? [op.stageDir, op.backupDir] : [op.tmp, op.backup];
+      for (const rel of paths) {
+        try {
+          const abs = this.absInStore(rel);
+          if (fs.existsSync(abs)) fs.rmSync(abs, { recursive: true, force: true });
+        } catch {
+          /* best effort */
+        }
+      }
+    }
+    try {
+      fs.rmSync(this.journalFile(), { force: true });
+    } catch {
+      /* best effort */
+    }
+  }
+
+  private recoverPendingJournal(): void {
+    const file = this.journalFile();
+    if (!fs.existsSync(file)) return;
+    try {
+      const raw = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
+      if (!Array.isArray(raw)) {
+        fs.rmSync(file, { force: true });
+        return;
+      }
+      const ops = raw as JournalOp[];
+      this.rollbackJournal(ops);
+      this.finishJournal(ops);
+    } catch {
+      try { fs.rmSync(file, { force: true }); } catch { /* ignore */ }
     }
   }
 
@@ -200,7 +399,7 @@ export class Store {
     try {
       const h = fs.statSync(path.join(dir, "head.json"));
       const l = fs.statSync(path.join(dir, "log.jsonl"));
-      return `${h.mtimeMs}:${h.size}|${l.mtimeMs}:${l.size}`;
+      return `${h.mtimeMs}:${h.size}:${h.ctimeMs}|${l.mtimeMs}:${l.size}:${l.ctimeMs}`;
     } catch {
       return "";
     }
@@ -216,7 +415,38 @@ export class Store {
     fs.mkdirSync(path.join(this.dir, "programs"), { recursive: true, mode: 448 });
     try { fs.chmodSync(this.dir, 448); } catch { /* best effort */ }
     try { fs.chmodSync(path.join(this.dir, "programs"), 448); } catch { /* best effort */ }
-    this.withLock(() => this.seedFromDisk());
+    this.withLock(() => {
+      this.repairHeadsUnlocked();
+      this.seedFromDisk();
+    });
+  }
+
+  /** Repair heads whose revision/log disagree after a crash, while holding the lock. */
+  private repairHeadsUnlocked(): void {
+    let ids: string[] = [];
+    try {
+      ids = fs.readdirSync(path.join(this.dir, "programs"));
+    } catch {
+      return;
+    }
+    for (const id of ids) {
+      if (isReservedProgramId(id)) continue;
+      try {
+        const dir = this.programDir(id);
+        const head = asProgram(JSON.parse(fs.readFileSync(path.join(dir, "head.json"), "utf8")));
+        const log = readLog(path.join(dir, "log.jsonl"));
+        const last = log[log.length - 1];
+        if (!last || last.hash === programHash(head)) continue;
+        const revFile = path.join(dir, "rev", String(last.rev).padStart(4, "0") + ".json");
+        const recovered = asProgram(JSON.parse(fs.readFileSync(revFile, "utf8")));
+        if (programHash(recovered) === last.hash) {
+          this.writeJson(path.join(dir, "head.json"), recovered);
+          this.cache.delete(id);
+        }
+      } catch {
+        /* leave unreadable programs for diagnostics */
+      }
+    }
   }
 
   private seedFromDisk(): void {
@@ -344,16 +574,14 @@ export class Store {
       const log = readLog(path.join(dir, "log.jsonl"));
       const last = log[log.length - 1];
       if (last && last.hash !== programHash(program)) {
-        // Crash recovery: commit writes the revision, then the log, then the
-        // head. If a crash happened between log and head, the revision named
-        // by the last log entry is authoritative and repairs the head.
+        // Crash recovery read path: never write here (callers may not hold the
+        // lock). The authoritative revision named by the last log entry is
+        // returned in memory; init()/repairHeadsUnlocked() repairs the file
+        // under the store lock.
         try {
           const revFile = path.join(dir, "rev", String(last.rev).padStart(4, "0") + ".json");
           const recovered = asProgram(JSON.parse(fs.readFileSync(revFile, "utf8")));
-          if (programHash(recovered) === last.hash) {
-            program = recovered;
-            this.writeJson(path.join(dir, "head.json"), program);
-          }
+          if (programHash(recovered) === last.hash) program = recovered;
         } catch {
           /* keep the head we could read */
         }
@@ -458,7 +686,7 @@ export class Store {
     return { record: this.mustGet(id), diff: diffOut, check, changed: true };
   }
 
-  /** Atomically commit several programs: all staged, swapped, and rolled back on failure. */
+  /** Atomically commit several programs with a recovery journal; all or none survives a crash. */
   commitManyAtomic(requests: CommitRequest[]): CommitResult[] {
     return this.withLock(() => {
       type Stage = {
@@ -496,7 +724,7 @@ export class Store {
       const stagingRoot = path.join(this.dir, "staging");
       fs.mkdirSync(stagingRoot, { recursive: true, mode: 448 });
       const suffix = tempSuffix();
-      const swapped: Stage[] = [];
+      const ops: JournalOp[] = [];
       try {
         for (const st of changedStages) {
           const oldDir = this.programDir(st.req.id);
@@ -520,38 +748,26 @@ export class Store {
             summary: st.diff.summary,
           };
           st.entry = entry;
-          fs.mkdirSync(path.dirname(oldDir), { recursive: true, mode: 448 });
-          if (fs.existsSync(oldDir)) fs.renameSync(oldDir, backupDir);
-          swapped.push(st);
-          fs.renameSync(stageDir, oldDir);
+          this.writeJson(path.join(stageDir, "rev", String(st.rev).padStart(4, "0") + ".json"), st.safe);
+          this.writeLog(path.join(stageDir, "log.jsonl"), [...st.rec.log, entry]);
+          this.writeJson(path.join(stageDir, "head.json"), st.safe);
+          ops.push({
+            kind: "dir",
+            oldDir: this.relInStore(oldDir),
+            stageDir: this.relInStore(stageDir),
+            backupDir: this.relInStore(backupDir),
+            hadOld: fs.existsSync(oldDir),
+          });
         }
-        for (const st of changedStages) {
-          const oldDir = this.programDir(st.req.id);
-          this.writeJson(path.join(oldDir, "rev", String(st.rev).padStart(4, "0") + ".json"), st.safe);
-          this.writeLog(path.join(oldDir, "log.jsonl"), [...st.rec.log, st.entry as RevisionRecord]);
-          this.writeJson(path.join(oldDir, "head.json"), st.safe);
-          this.cache.delete(st.req.id);
-        }
-        for (const st of changedStages) {
-          if (st.backupDir && fs.existsSync(st.backupDir)) fs.rmSync(st.backupDir, { recursive: true, force: true });
-        }
+        this.writeJournal(ops);
+        this.applyJournal(ops);
+        this.finishJournal(ops);
+        for (const st of changedStages) this.cache.delete(st.req.id);
       } catch (e) {
-        // Roll back every program already swapped.
-        for (const st of swapped.reverse()) {
-          try {
-            const oldDir = this.programDir(st.req.id);
-            if (fs.existsSync(oldDir)) fs.rmSync(oldDir, { recursive: true, force: true });
-            if (st.backupDir && fs.existsSync(st.backupDir)) fs.renameSync(st.backupDir, oldDir);
-            if (st.stageDir && fs.existsSync(st.stageDir)) fs.rmSync(st.stageDir, { recursive: true, force: true });
-            this.cache.delete(st.req.id);
-          } catch { /* keep original error */ }
-        }
+        this.rollbackJournal(ops);
+        this.finishJournal(ops);
+        for (const st of changedStages) this.cache.delete(st.req.id);
         throw e;
-      } finally {
-        for (const st of changedStages) {
-          if (st.stageDir && fs.existsSync(st.stageDir)) fs.rmSync(st.stageDir, { recursive: true, force: true });
-          if (st.backupDir && fs.existsSync(st.backupDir) && fs.existsSync(this.programDir(st.req.id))) fs.rmSync(st.backupDir, { recursive: true, force: true });
-        }
       }
       return stages.map((s) => ({
         record: s.changed ? this.mustGet(s.req.id) : cloneRecord(s.rec),
@@ -703,6 +919,60 @@ export class Store {
     });
   }
 
+  /** Permanently delete a program, or move it to trash/ when trash is true. Clears session references. */
+  deleteProgram(id: string, opts: { trash?: boolean } = {}): { id: string; trashed: string | null; sessionCleared: boolean } {
+    if (!/^[a-z][a-z0-9-]*$/i.test(id)) throw new Error("invalid program id: " + id);
+    if (isReservedProgramId(id)) throw new Error("reserved program id: " + id);
+    return this.withLock(() => {
+      const rec = this.rawGet(id);
+      if (!rec) throw new Error("no such program: " + id);
+      const dir = this.programDir(id);
+      let trashed: string | null = null;
+      if (opts.trash === true) {
+        const trashRoot = path.join(this.dir, "trash");
+        fs.mkdirSync(trashRoot, { recursive: true, mode: 448 });
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-") + "-" + process.pid + "-" + tempSuffix();
+        const dest = path.join(trashRoot, `${id}-${stamp}`);
+        fs.renameSync(dir, dest);
+        trashed = dest;
+      } else {
+        const stagingRoot = path.join(this.dir, "staging");
+        fs.mkdirSync(stagingRoot, { recursive: true, mode: 448 });
+        const dest = path.join(stagingRoot, `deleted-${id}-${tempSuffix()}`);
+        fs.renameSync(dir, dest);
+        fs.rmSync(dest, { recursive: true, force: true });
+      }
+      this.cache.delete(id);
+      let sessionCleared = false;
+      const sf = path.join(this.dir, "session.json");
+      if (fs.existsSync(sf)) {
+        try {
+          const raw = JSON.parse(fs.readFileSync(sf, "utf8")) as Record<string, unknown>;
+          let changed = false;
+          if (raw.program === id) {
+            raw.program = null;
+            raw.unit = null;
+            raw.selected = null;
+            raw.note = "";
+            changed = true;
+          }
+          const lr = raw.lastRun as Record<string, unknown> | null | undefined;
+          if (lr && typeof lr === "object" && !Array.isArray(lr) && lr.program === id) {
+            raw.lastRun = null;
+            changed = true;
+          }
+          if (changed) {
+            this.writeJson(sf, raw);
+            sessionCleared = true;
+          }
+        } catch {
+          /* session remains sanitized on read because the program is gone */
+        }
+      }
+      return { id, trashed, sessionCleared };
+    });
+  }
+
   revisionProgram(id: string, rev: number): Program {
     const dir = this.programDir(id);
     const file = String(rev).padStart(4, "0") + ".json";
@@ -765,10 +1035,6 @@ export class Store {
     } catch {
       return { format: "ordaxis/project@1", id: "ordaxis", title: { en: "ORDAXIS project", zh: "ORDAXIS 项目" }, version: VERSION, updated: "" };
     }
-  }
-
-  private saveProjectInfo(info: ProjectInfo): void {
-    this.writeJson(path.join(this.dir, "project.json"), info);
   }
 
   exportProject(opts: { id?: string; title?: I18n; ids?: string[] } = {}): ProjectPackage {
@@ -898,71 +1164,104 @@ export class Store {
 
     const result: ImportResult = { imported: [], skipped: [], renamed: [], replaced: [] };
     const usedIds = new Set(this.list().map((p) => p.id));
-    for (const item of prepared) {
-      if (item.mode === "skip") {
-        result.skipped.push(item.id);
-        continue;
-      }
-      let targetId = item.id;
-      let revisions = item.revisions;
-      if (item.mode === "rename") {
-        let n = 2;
-        let candidate = `${item.id}-${n}`;
-        while (usedIds.has(candidate) || fs.existsSync(path.join(this.programDir(candidate), "head.json")) || prepared.some((x) => x !== item && x.id === candidate)) {
-          n += 1;
-          candidate = `${item.id}-${n}`;
+    const stagingRoot = path.join(this.dir, "staging");
+    fs.mkdirSync(stagingRoot, { recursive: true, mode: 448 });
+    const suffix = tempSuffix();
+    const ops: JournalOp[] = [];
+    const stagedCleanup: string[] = [];
+    const targetIds: string[] = [];
+    try {
+      for (const item of prepared) {
+        if (item.mode === "skip") {
+          result.skipped.push(item.id);
+          continue;
         }
-        targetId = candidate;
-        revisions = revisions.map((r) => {
-          const program = cloneProgram(r.program);
-          program.id = targetId;
-          return { ...r, hash: programHash(program), note: `imported as ${targetId}`, program };
-        });
-        result.renamed.push(targetId);
-      } else if (item.mode === "replace") {
-        result.replaced.push(targetId);
-      } else {
-        result.imported.push(targetId);
-      }
-      usedIds.add(targetId);
-      const dir = this.programDir(targetId);
-      const stagingRoot = path.join(this.dir, "staging");
-      fs.mkdirSync(stagingRoot, { recursive: true });
-      const suffix = tempSuffix();
-      const stageDir = path.join(stagingRoot, `${targetId}-new-${suffix}`);
-      const backupDir = path.join(stagingRoot, `${targetId}-old-${suffix}`);
-      try {
-        fs.mkdirSync(path.join(stageDir, "rev"), { recursive: true });
+        let targetId = item.id;
+        let revisions = item.revisions;
+        if (item.mode === "rename") {
+          let n = 2;
+          let candidate = `${item.id}-${n}`;
+          while (usedIds.has(candidate) || fs.existsSync(path.join(this.programDir(candidate), "head.json")) || prepared.some((x) => x !== item && x.id === candidate)) {
+            n += 1;
+            candidate = `${item.id}-${n}`;
+          }
+          targetId = candidate;
+          revisions = revisions.map((r) => {
+            const program = cloneProgram(r.program);
+            program.id = targetId;
+            return { ...r, hash: programHash(program), note: `imported as ${targetId}`, program };
+          });
+          result.renamed.push(targetId);
+        } else if (item.mode === "replace") {
+          result.replaced.push(targetId);
+        } else {
+          result.imported.push(targetId);
+        }
+        usedIds.add(targetId);
+        targetIds.push(targetId);
+        const dir = this.programDir(targetId);
+        const stageDir = path.join(stagingRoot, `${targetId}-new-${suffix}`);
+        const backupDir = path.join(stagingRoot, `${targetId}-old-${suffix}`);
+        stagedCleanup.push(stageDir);
+        fs.mkdirSync(path.join(stageDir, "rev"), { recursive: true, mode: 448 });
         for (const rv of revisions) this.writeJson(path.join(stageDir, "rev", String(rv.rev).padStart(4, "0") + ".json"), rv.program);
         const head = revisions[revisions.length - 1] as ProjectRevision;
         this.writeJson(path.join(stageDir, "head.json"), head.program);
         const entries = revisions.map((r) => ({ rev: r.rev, hash: r.hash, time: r.time, author: r.author, note: r.note, summary: r.summary }));
         this.writeLog(path.join(stageDir, "log.jsonl"), entries);
-        fs.mkdirSync(path.dirname(dir), { recursive: true });
-        if (fs.existsSync(dir)) fs.renameSync(dir, backupDir);
-        try {
-          fs.renameSync(stageDir, dir);
-        } catch (e) {
-          if (fs.existsSync(backupDir) && !fs.existsSync(dir)) fs.renameSync(backupDir, dir);
-          throw e;
-        }
-        if (fs.existsSync(backupDir)) fs.rmSync(backupDir, { recursive: true, force: true });
-      } finally {
-        if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true });
-        if (fs.existsSync(backupDir) && fs.existsSync(dir)) fs.rmSync(backupDir, { recursive: true, force: true });
+        ops.push({
+          kind: "dir",
+          oldDir: this.relInStore(dir),
+          stageDir: this.relInStore(stageDir),
+          backupDir: this.relInStore(backupDir),
+          hadOld: fs.existsSync(dir),
+        });
       }
-      this.cache.delete(targetId);
+      for (const asset of assetItems) {
+        const dest = path.join(this.dir, asset.path);
+        // Preserve existing host state unless the caller explicitly chose
+        // replace; skip/rename imports must not silently overwrite user data.
+        if (conflict !== "replace" && fs.existsSync(dest)) continue;
+        const tmp = path.join(stagingRoot, `asset-${tempSuffix()}.json`);
+        const backup = path.join(stagingRoot, `asset-old-${tempSuffix()}.json`);
+        stagedCleanup.push(tmp);
+        fs.writeFileSync(tmp, asset.text);
+        try { fs.chmodSync(tmp, 384); } catch { /* best effort */ }
+        ops.push({
+          kind: "file",
+          dest: this.relInStore(dest),
+          tmp: this.relInStore(tmp),
+          backup: this.relInStore(backup),
+          hadOld: fs.existsSync(dest),
+        });
+      }
+      const info = this.projectInfo();
+      const nextInfo: ProjectInfo = { ...info, id: pkgId, title: pkgTitle, updated: new Date().toISOString() };
+      const infoTmp = path.join(stagingRoot, `project-${tempSuffix()}.json`);
+      const infoBackup = path.join(stagingRoot, `project-old-${tempSuffix()}.json`);
+      stagedCleanup.push(infoTmp);
+      fs.writeFileSync(infoTmp, JSON.stringify(nextInfo, null, 2) + "\n");
+      try { fs.chmodSync(infoTmp, 384); } catch { /* best effort */ }
+      ops.push({
+        kind: "file",
+        dest: this.relInStore(path.join(this.dir, "project.json")),
+        tmp: this.relInStore(infoTmp),
+        backup: this.relInStore(infoBackup),
+        hadOld: fs.existsSync(path.join(this.dir, "project.json")),
+      });
+      this.writeJournal(ops);
+      this.applyJournal(ops);
+      this.finishJournal(ops);
+      for (const id of targetIds) this.cache.delete(id);
+    } catch (e) {
+      this.rollbackJournal(ops);
+      this.finishJournal(ops);
+      for (const dir of stagedCleanup) {
+        try { if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
+      }
+      for (const id of targetIds) this.cache.delete(id);
+      throw e;
     }
-    for (const asset of assetItems) {
-      const dest = path.join(this.dir, asset.path);
-      const tmp = dest + ".tmp-" + tempSuffix();
-      fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 448 });
-      fs.writeFileSync(tmp, asset.text);
-      try { fs.chmodSync(tmp, 384); } catch { /* best effort */ }
-      fs.renameSync(tmp, dest);
-    }
-    const info = this.projectInfo();
-    this.saveProjectInfo({ ...info, id: pkgId, title: pkgTitle, updated: new Date().toISOString() });
     return result;
   }
 

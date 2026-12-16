@@ -62,6 +62,7 @@ export const API_METHODS: MethodDef[] = [
   { name: "graph.optimize", en: "traceable mathematics-based optimization of a program", zh: "基于数学定义、可追踪的程序优化", agent: true },
   { name: "graph.patch", en: "apply validated, atomic graph edits", zh: "应用经过校验的原子图编辑", agent: true },
   { name: "graph.revert", en: "restore an earlier revision", zh: "恢复到较早的版本", agent: true },
+  { name: "graph.delete", en: "delete a program and its revisions/session references (requires confirm:true; optional trash)", zh: "删除程序及其版本/会话引用（需 confirm:true；可选移入回收站）", agent: true },
   { name: "graph.create", en: "create an empty program", zh: "新建空程序", agent: true },
   { name: "graph.diff", en: "structural diff and call-site impact between revisions", zh: "两个版本之间的结构差异与调用点影响", agent: true },
   { name: "graph.rename", en: "rename a program id and/or title", zh: "重命名程序编号和/或标题", agent: true },

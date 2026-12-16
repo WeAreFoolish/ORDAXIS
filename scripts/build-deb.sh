@@ -32,7 +32,7 @@ Version: $VERSION
 Section: devel
 Priority: optional
 Architecture: all
-Depends: nodejs (>= 26), curl, xdg-utils
+Depends: nodejs, curl, xdg-utils
 Maintainer: ORDAXIS <ordaxis@localhost>
 Description: Graph-native algorithm notebook (DRAKON silhouettes, exact checker, self-modification)
  ORDAXIS is a general-purpose graph-native programming system. Programs are
@@ -42,6 +42,14 @@ CTRL
 cat > "$STAGE/DEBIAN/postinst" <<'POST'
 #!/bin/sh
 set -e
+if ! command -v node >/dev/null 2>&1; then
+  echo "ORDAXIS: Node.js 26+ is required on PATH. Install Node 26 (nvm/NodeSource/backport) and run: ordaxis doctor" >&2
+else
+  NODE_MAJOR=$(node -p "process.versions.node.split('.')[0]" 2>/dev/null || echo 0)
+  if [ "${NODE_MAJOR:-0}" -lt 26 ]; then
+    echo "ORDAXIS: found Node $(node --version 2>/dev/null || echo unknown); ORDAXIS requires Node.js 26+. Install Node 26 and run: ordaxis doctor" >&2
+  fi
+fi
 if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database /usr/share/applications >/dev/null 2>&1 || true; fi
 exit 0
 POST

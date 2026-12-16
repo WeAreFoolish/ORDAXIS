@@ -23,15 +23,15 @@ cognitive/interaction burden and supporting interrupted work.
   six-column wrapping; spatial drawing/overview checkers. The scale acceptance
   check measures 1,000-icon layout, 10,000-icon layout + drawing check, and
   1,000-unit wrapped overview under explicit latency budgets (see `verify.ts`).
-* Inter-process store locking, cache revalidation, immutable API/store
-  boundaries, file permission tightening, CSP/frame headers, SSE heartbeat.
+* Inter-process store locking with owner/PID liveness (no busy spin, no
+  age-based theft), recovery-journal atomic multi-program/import commits,
+  immutable API/store boundaries including derived checks/layouts, file
+  permission tightening, CSP/frame headers, SSE heartbeat, and real program
+  deletion (`graph.delete`, CLI, MCP, workspace, optional trash).
 * Node.js **26** baseline with runtime metadata (`system.info.runtime`), Unicode
   golden tests, pinned CI toolchain and deterministic Debian packaging.
 * Calm mode, Focus, Aa, notes/resume, interruption-safe active-time budget,
   visual optimizer and refactoring actions, no timers/streaks pressure.
-* First ORDAXIS-built project (`projects/search-engine`): a whitelisted,
-  agent-native search engine whose entire engine is a 23-unit ORDAXIS graph,
-  with signed declaration and user-path acceptance harness.
 
 ## Not yet claimed / limits
 
@@ -40,6 +40,9 @@ cognitive/interaction burden and supporting interrupted work.
   `docs/USABILITY_STUDY.md` for protocol.
 * Multi-program scale is a synchronous local JSON store; repositories with tens
   of thousands of programs still need virtualized indexing and worker isolation.
+* An earlier search-engine demo was withdrawn from the product after a failed
+  delivery/acceptance review; search is a separate workstream and is not claimed
+  as an ORDAXIS deliverable.
 * A single long-running graph can still occupy the single Node process up to the
   active-time budget; Stop is observed between HTTP step chunks.
 * “Large-scale rewrite in a single day” remains a vision to validate on

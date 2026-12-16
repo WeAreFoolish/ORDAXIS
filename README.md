@@ -27,10 +27,20 @@ From a checkout:
 Install system-wide (honors `PREFIX` and `DESTDIR`):
 
 ```bash
-./install.sh                  # PREFIX=/usr/local by default
+./install.sh                  # PREFIX=/usr/local by default; checks Node 26 + Debian
 make install
 ./scripts/build-deb.sh        # builds dist/ordaxis_<version>_all.deb
+sudo ./uninstall.sh           # removes the runtime, keeps your data
 ```
+
+The `.deb` declares a plain `nodejs` dependency because stock Debian may ship
+Node < 26. Install Node 26 first (nvm, NodeSource or backport, then put it on
+`PATH`) before using the package; `ordaxis doctor`, the package postinst warning
+and `install.sh` check the version explicitly. On Debian sid/forky, CI runs the
+full verify inside a Debian container with Node 26 installed. If an older
+ORDAXIS runtime (for example V5.3 under `/usr/local`) is still present,
+`ordaxis doctor` warns about it; run `sudo ./install.sh` to replace it or
+`sudo ./uninstall.sh` to remove it (your data is preserved).
 
 Then open `http://127.0.0.1:7787`. The launcher needs no Terminal window; the
 workspace opens at L1 (silhouette) and remembers where you stopped.
@@ -62,23 +72,14 @@ Details and a full gentle walkthrough are in [MANUAL.md](MANUAL.md) and
 [MANUAL.zh.md](MANUAL.zh.md). The design rationale and scenario study are in
 [docs/USABILITY_STUDY.md](docs/USABILITY_STUDY.md).
 
-## First project built entirely on ORDAXIS
-
-`projects/search-engine/` is a minimalist, agent-native whitelisted search
-engine implemented entirely as an ORDAXIS graph (no crawl/query/ranking code in
-the host): custom domain whitelist, boolean/phrase/field/wildcard query syntax,
-quality/duplicate filtering, CLI + MCP + calm web page, signed declaration
-(`SIGN-OFF.md`) and user acceptance record (`USER_ACCEPTANCE.md`). Try
-`npm run search:demo` or `npm run search:acceptance`.
-
 ## For developers and agents
 
 * `ordaxis serve` — workspace, JSON API at `/api/call`, MCP HTTP at `/mcp`
 * `ordaxis mcp` — MCP over stdio (same dispatcher as the workspace)
 * `ordaxis validate <id>|--all`, `view`, `layout`, `patch`, `optimize`
-* `ordaxis search`, `refactor`, `diff`, `rename` — project-wide refactoring
+* `ordaxis search`, `refactor`, `diff`, `rename`, `delete` — project-wide refactoring and program deletion (`delete <id> --yes [--trash]`)
 * `ordaxis self` — live conformance checks
-* `ordaxis doctor` — Debian/environment check
+* `ordaxis doctor` — Debian/environment check, including legacy-install warnings
 * `ordaxis export/import` — portable `.ordpkg` projects with full history
 * `ordaxis update --check|--apply` — verified Debian package updates
 

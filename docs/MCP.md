@@ -35,6 +35,7 @@ the underlying method.
 | `graph_optimize` | `id`, `apply?`, `author?`, `note?` | traceable mathematics-based constant folding (returns steps/law/hashes) |
 | `graph_patch` | `id`, `ops`, `note?`, `author?` | atomic validated edits → new revision |
 | `graph_revert` | `id`, `revision` | restore an earlier revision as a new head |
+| `graph_delete` | `id`, `confirm`, `trash?` | delete a program + revisions/session references (requires `confirm: true`; `trash: true` keeps a recoverable copy; reserved ids refused) |
 | `graph_create` | `id`, `title` | create an empty program (bilingual title required) |
 | `graph_diff` | `id`, `from?`, `to?` | structural diff, signature changes and call-site impact |
 | `graph_rename` | `id`, `newId?`, `title?` | rename program id/title preserving history |

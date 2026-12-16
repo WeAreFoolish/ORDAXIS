@@ -24,9 +24,18 @@ metadata and quarantine/staging scratch.
   There is no automatic retention timer or hidden backup.
 * `project.export` includes programs, full revision history, and `host/*.json`
   assets. Export packages are plaintext JSON—store them securely.
+* To delete one program through the supported product surface, use the
+  workspace **Delete program** action (explicit confirmation), the CLI
+  `ordaxis delete <id> --yes` or MCP `graph_delete` with `confirm: true`.
+  `graph.delete` refuses reserved ids, removes all revisions of that program,
+  clears its session references/note and can optionally move a recoverable copy
+  to the explicit `trash/` directory (`--trash` / `trash: true`). Host state
+  files under `host/*.json` are workspace-level persisted state and are removed
+  only when you delete the data directory or remove those files yourself.
 * To delete everything, stop ORDAXIS and remove your data directory
-  (`rm -rf ~/.local/share/ordaxis` or `$ORDAXIS_DATA`). To remove one program,
-  remove `programs/<id>` while stopped or revert/delete through the workspace.
+  (`rm -rf ~/.local/share/ordaxis` or `$ORDAXIS_DATA`), or uninstall the runtime
+  with `sudo ./uninstall.sh` (installed copy: `sudo bash
+  /usr/local/lib/ordaxis/uninstall.sh`), which retains user data.
 * For any user study, obtain informed consent, minimize data collection, keep
   notes/recordings separate from project data when possible, and let
   participants withdraw and request deletion.

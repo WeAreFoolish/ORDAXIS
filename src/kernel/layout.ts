@@ -78,12 +78,14 @@ const Q_H = 88;
 const CASE_H = 100;
 const BAR_H = 36;
 
-const LAYOUT_CACHE = new Map<string, LayoutResult>();
+const LAYOUT_CACHE = new Map<string, string>();
 
 export function layout(p: Program, unitId: string, lang: Lang, depth: number): LayoutResult {
   const key = `${programHash(p)}|${unitId}|${lang}|${depth}`;
   const hit = LAYOUT_CACHE.get(key);
-  if (hit) return hit;
+  // Cache a serialized snapshot, not a live object: every caller receives an
+  // independent drawing that cannot poison the cache for later callers.
+  if (hit !== undefined) return JSON.parse(hit) as LayoutResult;
   const u = unitById(p, unitId);
   if (!u) throw new Error("no such unit: " + unitId);
   const check: CheckResult = checkProgram(p);
@@ -91,7 +93,7 @@ export function layout(p: Program, unitId: string, lang: Lang, depth: number): L
   b.run();
   const result = b.result();
   if (LAYOUT_CACHE.size > 64) LAYOUT_CACHE.clear();
-  LAYOUT_CACHE.set(key, result);
+  LAYOUT_CACHE.set(key, JSON.stringify(result));
   return result;
 }
 

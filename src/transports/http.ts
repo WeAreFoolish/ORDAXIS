@@ -126,6 +126,7 @@ function statusFor(err: ApiError): number {
   if (err.code === "E-JSON") return 400;
   if (err.code === "E-CONTENT-TYPE") return 415;
   if (err.code === "E-HOST" || err.code === "E-ORIGIN") return 403;
+  if (err.code === "E-CONFIRM" || err.code === "E-RESERVED" || err.code === "E-PARAM") return 400;
   if (err.code === "E-BUSY") return 429;
   return 500;
 }
@@ -161,6 +162,11 @@ async function route(api: Api, req: IncomingMessage, res: ServerResponse, client
   if (req.method === "POST" && p === "/api/call") {
     if (!contentTypeJson(req)) return sendJson(res, 415, { ok: false, error: { code: "E-CONTENT-TYPE", message: "Content-Type must be application/json" } });
     const body = await readJson(req);
+    try {
+      await api.store.waitForLock();
+    } catch {
+      return sendJson(res, 429, { ok: false, error: { code: "E-BUSY", message: "store is busy: another process is writing" } });
+    }
     const method = typeof body.method === "string" ? body.method : "";
     const params = body.params && typeof body.params === "object" ? (body.params as Record<string, unknown>) : {};
     try {
@@ -174,6 +180,11 @@ async function route(api: Api, req: IncomingMessage, res: ServerResponse, client
   if (req.method === "POST" && p === "/mcp") {
     if (!contentTypeJson(req)) return sendJson(res, 415, { ok: false, error: { code: "E-CONTENT-TYPE", message: "Content-Type must be application/json" } });
     const body = await readJson(req);
+    try {
+      await api.store.waitForLock();
+    } catch {
+      return sendJson(res, 429, { ok: false, error: { code: "E-BUSY", message: "store is busy: another process is writing" } });
+    }
     const out = mcpHandle(api, body);
     if (out === null) {
       res.writeHead(202, { "content-type": "application/json" });
@@ -223,7 +234,7 @@ function sendJson(res: ServerResponse, status: number, value: unknown): void {
     "content-type": "application/json; charset=utf-8",
     "content-length": String(new TextEncoder().encode(body).length),
     "cache-control": "no-store",
-    "x-content-type-options": "nosniff",
+    ...SECURITY_HEADERS,
   });
   res.end(body);
 }

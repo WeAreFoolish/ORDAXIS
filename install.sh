@@ -35,7 +35,7 @@ cp -R "$ROOT/src/." "$LIB/src/"
 cp -R "$ROOT/public/." "$LIB/public/"
 cp -R "$ROOT/graphs/." "$LIB/graphs/"
 cp -R "$ROOT/docs/." "$LIB/docs/"
-cp "$ROOT/package.json" "$ROOT/release.json" "$ROOT/README.md" "$ROOT/MANUAL.md" "$ROOT/MANUAL.zh.md" "$LIB/"
+cp "$ROOT/package.json" "$ROOT/release.json" "$ROOT/README.md" "$ROOT/MANUAL.md" "$ROOT/MANUAL.zh.md" "$ROOT/uninstall.sh" "$LIB/"
 cp "$ROOT/bin/ordaxis-launcher" "$BIN/ordaxis-launcher"
 cp "$ROOT/bin/ordaxis-launcher" "$LIB/bin/ordaxis-launcher"
 cp "$ROOT/packaging/ordaxis.desktop" "$LIB/packaging/ordaxis.desktop"
@@ -49,7 +49,7 @@ WRAP
 # Normalize permissions: directories traversable, text/docs readable, launchers executable.
 find "$LIB" "$DOCS" -type d -exec chmod 0755 {} +
 find "$LIB" "$DOCS" -type f -exec chmod 0644 {} +
-chmod 0755 "$LIB/bin/ordaxis-launcher" "$BIN/ordaxis-launcher" "$BIN/ordaxis"
+chmod 0755 "$LIB/bin/ordaxis-launcher" "$LIB/uninstall.sh" "$BIN/ordaxis-launcher" "$BIN/ordaxis"
 
 cp "$ROOT/README.md" "$ROOT/MANUAL.md" "$ROOT/MANUAL.zh.md" "$ROOT/release.json" "$DOCS/"
 find "$DOCS" -type f -exec chmod 0644 {} +

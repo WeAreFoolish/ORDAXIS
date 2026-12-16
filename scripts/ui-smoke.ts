@@ -363,6 +363,19 @@ async function main(): Promise<void> {
     const pkgBtns = await page.evalJs("['Import project','Export project','Embed component'].map(n=>[...document.querySelectorAll('#inspector button')].some(b=>b.textContent.trim()===n))");
     add("project-ui-buttons", Array.isArray(pkgBtns) && pkgBtns.every(Boolean), `import/export/embed buttons present: ${JSON.stringify(pkgBtns)}`);
 
+    // delete program through the workspace requires an explicit modal and removes it
+    await api(base, "graph.create", { id: "delui", title: { en: "Delete UI", zh: "删除界面" } });
+    await page.goto(`${base}/?noevents=0&program=delui&depth=1&lang=en`);
+    await page.waitFor("document.querySelector('#progTitle').textContent.includes('Delete UI')", 10000);
+    await page.evalJs("(()=>{const b=[...document.querySelectorAll('#inspector button')].find(x=>x.textContent.trim()==='Delete program'); if(!b) return false; b.click(); return true;})()");
+    await page.waitFor("!document.querySelector('#modal').hidden && document.querySelector('#modalBody').textContent.includes('Delete delui')", 6000);
+    const delHint = await page.evalJs("document.querySelector('#modalBody').textContent");
+    await page.evalJs("(()=>{const b=[...document.querySelectorAll('#modalBody button')].find(x=>x.textContent.trim()==='Delete program'); if(!b) return false; b.click(); return true;})()");
+    await sleep(1400);
+    const listAfterDelete = await api(base, "graph.list", {});
+    const delGone = !JSON.stringify(listAfterDelete).includes('"id":"delui"');
+    add("delete-ui", typeof delHint === "string" && delHint.includes("Delete delui") && delGone && (await page.evalJs("document.querySelector('#modal').hidden")) === true, `confirmation modal shown; delui removed=${delGone}`);
+
     // visual optimizer + project search/refactor buttons
     await api(base, "graph.create", { id: "optui", title: { en: "Optimize UI", zh: "优化界面" } });
     await api(base, "graph.patch", { id: "optui", ops: [

@@ -61,7 +61,7 @@ ordaxis update --check
 ./scripts/build-deb.sh                     # 生成 dist/ordaxis_5.4.2_all.deb
 ```
 
-界面中可用“导出项目 / 导入项目”下载或选择 `.ordpkg`；选中“嵌入组件”可把另一个程序作为组件嵌入当前图，其过程以 `math--double` 这样的名字出现在调用列表和 L0 概览中。详细格式见 `docs/PROJECTS.md`。
+界面中可用“导出项目 / 导入项目”下载或选择 `.ordpkg`；选中“嵌入组件”可把另一个程序作为组件嵌入当前图，其过程以 `math--double` 这样的名字出现在调用列表和 L0 概览中。详细格式见 `docs/PROJECTS.md`。 也可在界面中使用“删除程序”（需确认）删除单个程序及其版本与会话引用，并可选在 `trash/` 中保留可恢复副本。
 
 ## 6. 遇到问题
 

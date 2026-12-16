@@ -266,7 +266,9 @@ You are not limited to the supplied programs.
 7. **Export project** saves a `.ordpkg` package with every program and its
    revision history; **Import project** brings one back (choose skip, rename or
    replace on conflicts). **Embed component** copies another program's units into
-   the current graph so you can call them like built-in units.
+   the current graph so you can call them like built-in units. **Delete program**
+   removes one program (with confirmation) and its revisions/session references;
+   you can optionally keep a recoverable copy in `trash/`.
 
 > **Stop here.** You have created and run a program from a blank page.
 
@@ -436,6 +438,8 @@ the project folder.
 | `ordaxis import FILE.ordpkg` | Import a project package (`--conflict skip\|rename\|replace`) |
 | `ordaxis optimize ID` | Show traceable constant-folding optimization; add `--apply` to save a revision |
 | `ordaxis search TEXT` | Search across all programs |
+| `ordaxis delete ID --yes [--trash]` | Delete one program (optional recoverable copy) |
+| `sudo ./uninstall.sh` | Remove the runtime; user data is retained |
 | `ordaxis refactor KIND FROM TO --apply` | Preview/apply project-wide `rename-unit` or `rename-var-all` |
 | `ordaxis diff ID --from N --to M` | Structural diff and call-site impact |
 | `ordaxis rename ID --new-id NEW` | Rename a program while preserving history |

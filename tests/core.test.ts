@@ -1307,15 +1307,150 @@ test("immutability: returned graph cannot corrupt store or cached layout", async
     const read2 = api.call("graph.read", { id: "start" }) as { program: Program; hash: string };
     assert.equal(read2.program.title.en, oldTitle);
     assert.notEqual(read2.hash, "HACKED");
-    const v1 = api.call("graph.view", { id: "start", depth: 1, lang: "en" }) as { laidOut: { nodes: { title: string }[] } };
+    const v1 = api.call("graph.view", { id: "start", depth: 2, lang: "en" }) as {
+      laidOut: { nodes: { title: string }[]; edges: { label: string }[] };
+      units: { title: { en: string } }[];
+      icons: Record<string, { detail: string }>;
+      diagnostics: { message: string }[];
+    };
     assert.ok(v1.laidOut.nodes.every((n) => !n.title.includes("HACKED")));
+    const nodeTitle = v1.laidOut.nodes[0]?.title ?? "";
+    const unitTitle = v1.units[0]?.title.en ?? "";
+    const edgeLabel = v1.laidOut.edges[0]?.label ?? "";
+    v1.laidOut.nodes[0]!.title = "POISONED";
+    v1.laidOut.edges[0]!.label = "POISONED EDGE";
+    v1.units[0]!.title.en = "POISONED UNIT";
+    for (const icon of Object.values(v1.icons)) icon.detail = "POISONED";
+    if (v1.diagnostics[0]) v1.diagnostics[0].message = "POISONED DIAG";
+    const v2 = api.call("graph.view", { id: "start", depth: 2, lang: "en" }) as typeof v1;
+    assert.equal(v2.laidOut.nodes[0]?.title, nodeTitle);
+    assert.equal(v2.laidOut.edges[0]?.label, edgeLabel);
+    assert.equal(v2.units[0]?.title.en, unitTitle);
+    assert.ok(Object.values(v2.icons).every((i) => i.detail !== "POISONED"));
+    assert.ok(v2.diagnostics.every((d) => d.message !== "POISONED DIAG"));
+    const readCheck = api.call("graph.read", { id: "start", lang: "en" }) as { check: { units: { title?: { en?: string }; id: string }[] } };
+    if (readCheck.check.units[0]) (readCheck.check.units[0] as { id: string }).id = "POISONED";
+    const readCheck2 = api.call("graph.read", { id: "start", lang: "en" }) as typeof readCheck;
+    assert.notEqual(readCheck2.check.units[0]?.id, "POISONED");
+    const lay1 = api.call("graph.layout", { id: "start", unit: "main", depth: 2, lang: "en" }) as { layout: { nodes: { title: string }[] } };
+    const layTitle = lay1.layout.nodes[0]?.title ?? "";
+    lay1.layout.nodes[0]!.title = "POISONED LAYOUT";
+    const lay2 = api.call("graph.layout", { id: "start", unit: "main", depth: 2, lang: "en" }) as typeof lay1;
+    assert.equal(lay2.layout.nodes[0]?.title, layTitle);
     // Direct layout mutation must not hit a stale cache entry.
     const p = seed("start");
     const l1 = layout(p, "main", "en", 1);
+    const l1Title = l1.nodes[0]?.title ?? "";
+    l1.nodes[0]!.title = "POISONED DIRECT LAYOUT";
+    assert.equal(layout(p, "main", "en", 1).nodes[0]?.title, l1Title);
     (p.units[0] as Unit).title = { en: "CHANGED TITLE", zh: "改标题" };
     const l2 = layout(p, "main", "en", 1);
     assert.ok(l1 !== l2);
     assert.equal(l2.title.en, "CHANGED TITLE");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("delete: confirmed deletion clears revisions/session; reserved refused; trash keeps a copy", async () => {
+  const { store, dir } = tempStore();
+  try {
+    const api = new Api(store);
+    api.call("graph.create", { id: "delme", title: { en: "Delete me", zh: "删除我" } });
+    api.call("graph.patch", { id: "delme", ops: [{ op: "insert", unit: "main", after: null, block: { k: "act", id: "d1", op: "core/print", args: { value: l("x") } } }] });
+    const hash = store.mustGet("delme").hash;
+    assert.throws(() => api.call("graph.delete", { id: "delme" }), /confirm/i);
+    assert.throws(() => api.call("graph.delete", { id: "system", confirm: true }), /reserved/i);
+    assert.ok(store.get("delme"));
+    api.call("session.put", { program: "delme", unit: "main", depth: 2, note: "private note", lastRun: { program: "delme", unit: "main", args: [], step: 1, status: "paused", hash, replayable: true } });
+    const res = api.call("graph.delete", { id: "delme", confirm: true }) as { deleted: string; trashed: string | null; sessionCleared: boolean };
+    assert.equal(res.deleted, "delme");
+    assert.equal(res.trashed, null);
+    assert.equal(res.sessionCleared, true);
+    assert.equal(store.get("delme"), undefined);
+    assert.equal(fs.existsSync(store.programDir("delme")), false);
+    const sess = api.call("session.get") as { program: string | null; unit: string | null; lastRun: unknown; note: string };
+    assert.equal(sess.program, null);
+    assert.equal(sess.unit, null);
+    assert.equal(sess.lastRun, null);
+    assert.equal(sess.note, "");
+    api.call("graph.create", { id: "keepme", title: { en: "Keep me", zh: "保留我" } });
+    const tr = api.call("graph.delete", { id: "keepme", confirm: true, trash: true }) as { trashed: string | null; recoverable: boolean };
+    assert.equal(tr.recoverable, true);
+    assert.ok(tr.trashed && fs.existsSync(tr.trashed));
+    assert.equal(store.get("keepme"), undefined);
+    const tools = mcpHandle(api, { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) as { result: { tools: { name: string }[] } };
+    assert.ok(tools.result.tools.some((t) => t.name === "graph_delete"));
+    assert.throws(() => api.call("graph.delete", { id: "missing", confirm: true }), /no such program/i);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("store: owner-liveness lock reclaim, journal rollback and locked head repair", async () => {
+  const { store, dir } = tempStore();
+  try {
+    // A fresh lock left by a dead PID is reclaimed immediately (no age-only theft).
+    fs.mkdirSync(path.join(dir, ".lock"));
+    fs.writeFileSync(path.join(dir, ".lock", "owner.json"), JSON.stringify({ pid: 2147483647, token: "dead", started: Date.now() }));
+    store.patch("start", [{ op: "insert", unit: "main", after: null, block: { k: "act", id: "lk1", op: "core/print", args: { value: l("after lock") } } }], "human", "after dead lock");
+    assert.equal(store.get("start")?.log.at(-1)?.note, "after dead lock");
+    assert.equal(fs.existsSync(path.join(dir, ".lock")), false);
+
+    // Simulate a crash after a multi-program swap: journal rollback restores dirs and files.
+    const oldHash = store.get("start")?.hash;
+    const staging = path.join(dir, "staging");
+    fs.mkdirSync(staging, { recursive: true });
+    const backup = path.join(staging, "start-old-x");
+    fs.renameSync(store.programDir("start"), backup);
+    fs.mkdirSync(store.programDir("start"), { recursive: true });
+    fs.mkdirSync(path.join(staging, "start-stage-x"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "host"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "host", "board.json"), "{\"bad\":true}\n");
+    fs.writeFileSync(path.join(staging, "asset-old-x"), "{\"old\":true}\n");
+    fs.writeFileSync(path.join(staging, "asset-tmp-x"), "{\"new\":true}\n");
+    fs.writeFileSync(path.join(staging, "journal.json"), JSON.stringify([
+      { kind: "dir", oldDir: "programs/start", stageDir: "staging/start-stage-x", backupDir: "staging/start-old-x", hadOld: true },
+      { kind: "file", dest: "host/board.json", tmp: "staging/asset-tmp-x", backup: "staging/asset-old-x", hadOld: true },
+    ]));
+    const recovered = new Store(dir, GRAPHS);
+    recovered.init();
+    assert.equal(recovered.get("start")?.hash, oldHash);
+    assert.equal(fs.readFileSync(path.join(dir, "host", "board.json"), "utf8"), "{\"old\":true}\n");
+    assert.equal(fs.existsSync(path.join(staging, "journal.json")), false);
+
+    // Async lock wait keeps timers running while another process holds the lock.
+    const { spawn } = await import("node:child_process");
+    const childCode = `
+      import fs from "node:fs"; import path from "node:path";
+      const dir = ${JSON.stringify(dir)};
+      const lock = path.join(dir, ".lock");
+      fs.mkdirSync(lock);
+      fs.writeFileSync(path.join(lock, "owner.json"), JSON.stringify({ pid: process.pid, token: "child", started: Date.now() }));
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 260);
+      fs.rmSync(lock, { recursive: true, force: true });
+    `;
+    const holder = spawn(process.execPath, ["--no-warnings", "--input-type=module", "-e", childCode], { stdio: "ignore" });
+    while (!fs.existsSync(path.join(dir, ".lock"))) await new Promise((r) => setTimeout(r, 5));
+    let ticks = 0;
+    const ticker = setInterval(() => { ticks += 1; }, 10);
+    const waitT0 = Date.now();
+    await store.waitForLock(3000);
+    const waitElapsed = Date.now() - waitT0;
+    clearInterval(ticker);
+    await new Promise<void>((resolve) => holder.on("close", () => resolve()));
+    assert.ok(waitElapsed >= 180, `waitForLock returned too early (${waitElapsed}ms)`);
+    assert.ok(ticks >= 4, `event loop was blocked during lock wait (ticks=${ticks})`);
+
+    // Crash between log and head: init repairs head under the lock.
+    const headFile = path.join(dir, "programs", "start", "head.json");
+    const head = JSON.parse(fs.readFileSync(headFile, "utf8")) as { title: { en: string; zh: string } };
+    const goodTitle = head.title.en;
+    head.title = { en: "BROKEN", zh: "坏" };
+    fs.writeFileSync(headFile, JSON.stringify(head));
+    const repaired = new Store(dir, GRAPHS);
+    repaired.init();
+    assert.equal(repaired.get("start")?.program.title.en, goodTitle);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -48,10 +48,10 @@ machine does not read the drawing, and MCP does not translate to a text language
 | `src/kernel/version.ts` | single release version source (reads package.json) |
 | `src/kernel/machine.ts` | the state machine: frames, cursor, effects, self-patching |
 | `src/kernel/patch.ts` | atomic graph edits and the in-graph patch encoding |
-| `src/kernel/store.ts` | revision log, sessions, seed programs, atomic writes, project package export/import, quarantine |
+| `src/kernel/store.ts` | revision log, sessions, seed programs, lock/owner + recovery-journal atomic writes/import, project package export/import, delete/trash, quarantine |
 | `src/kernel/model.ts` | the self-model graph, generated from the live tables |
 | `src/kernel/conformance.ts` | the twelve checks behind `ordaxis self` |
-| `src/kernel/api.ts` | the single dispatcher (29 methods) |
+| `src/kernel/api.ts` | the single dispatcher (30 methods) |
 | `src/transports/http.ts` | workspace, `/api/call`, `/mcp`, SSE, static assets |
 | `src/transports/mcp.ts` | MCP JSON-RPC (tools/resources) over stdio and HTTP |
 | `src/main.ts` | CLI (`serve`, `mcp`, `run`, `validate`, `view`, `layout`, `patch`, `self`, `doctor`, `registry`) |

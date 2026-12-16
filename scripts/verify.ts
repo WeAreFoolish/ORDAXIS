@@ -77,6 +77,14 @@ async function main(): Promise<void> {
   const docsCheck = sh(process.execPath, ["scripts/check-docs.ts"]);
   add("docs-consistency", "documentation claims, Node baseline, vision links and governance files are consistent", docsCheck.status === 0 && docsCheck.out.includes("docs consistency clean"), docsCheck.status === 0 ? "Node 26 · V5.4.2 · canonical VISION.md · governance files" : docsCheck.out.slice(-400));
 
+  const gitState = sh("git", ["status", "--porcelain"]);
+  add(
+    "git-clean",
+    "the release tree is clean (no unstaged, staged or untracked changes)",
+    gitState.status === 0 && gitState.out.trim() === "",
+    gitState.status === 0 ? (gitState.out.trim() ? gitState.out.trim().split("\n").slice(0, 6).join(" · ") : "working tree clean") : gitState.out.slice(-200),
+  );
+
   const tests = sh(process.execPath, ["--test", "tests/core.test.ts"]);
   const passMatch = /# pass (\d+)/.exec(tests.out) ?? /pass (\d+)/.exec(tests.out);
   add("tests", "the kernel test suite passes", tests.status === 0, tests.status === 0 ? `${passMatch?.[1] ?? "?"} tests` : tests.out.slice(-500));
@@ -430,13 +438,19 @@ async function main(): Promise<void> {
       scaleOk ? `10k layout ${bigLayoutMs} ms · drawing check ${bigDrawMs} ms · 1000-unit overview ${ovMs} ms · width ${bigOverview.width} px · overview problems 0` : `10k nodes ${bigLayout.nodes.length} layout ${bigLayoutMs} ms warnings ${bigLayout.warnings.length} problems ${bigProblems.length} draw ${bigDrawMs} ms · overview units ${bigOverview.units.length} ${ovMs} ms width ${bigOverview.width} overviewProblems ${ovProblems.length}`,
     );
 
-    const searchAccept = sh(process.execPath, ["--no-warnings", "projects/search-engine/acceptance.ts"]);
-    add(
-      "search-project",
-      "the first ORDAXIS-built search engine project passes agent+user-path acceptance",
-      searchAccept.status === 0 && searchAccept.out.includes("7/7 search-engine acceptance checks passed") && searchAccept.out.includes("graph-only-host") && searchAccept.out.includes("full-query-syntax"),
-      searchAccept.status === 0 ? "7/7 · declaration hash · graph-only host · whitelist crawl/quality · full query syntax · live whitelist · MCP agent tools" : searchAccept.out.slice(-500),
-    );
+    // 3 · deletion/privacy: confirmed API + CLI deletion, reserved refusal, session cleanup
+    api.call("graph.create", { id: "verify-del", title: { en: "Delete probe", zh: "删除探测" } });
+    api.call("graph.patch", { id: "verify-del", ops: [{ op: "insert", unit: "main", after: null, block: { k: "act", id: "vd1", op: "core/print", args: { value: { lit: "bye" } } } }] });
+    const delHash = store.mustGet("verify-del").hash;
+    api.call("session.put", { program: "verify-del", unit: "main", note: "private", lastRun: { program: "verify-del", unit: "main", args: [], step: 1, status: "paused", hash: delHash, replayable: true } });
+    let delNoConfirm = false;
+    try { api.call("graph.delete", { id: "verify-del" }); } catch { delNoConfirm = true; }
+    let delReserved = false;
+    try { api.call("graph.delete", { id: "system", confirm: true }); } catch { delReserved = true; }
+    const delCli = sh(process.execPath, ["--no-warnings", "src/main.ts", "delete", "verify-del", "--yes", "--data", dir]);
+    const delSess = api.call("session.get") as { program: string | null; lastRun: unknown; note: string };
+    const delOk = delNoConfirm && delReserved && delCli.status === 0 && !store.get("verify-del") && delSess.program === null && delSess.lastRun === null && delSess.note === "";
+    add("deletion", "program deletion requires confirmation, refuses reserved ids, clears session refs and works via API/CLI", delOk, delOk ? "confirm required · reserved refused · CLI delete removed revisions · session refs cleared" : `noConfirm ${delNoConfirm} reserved ${delReserved} cli ${delCli.status} gone ${!store.get("verify-del")} session ${JSON.stringify(delSess)}`);
 
     // 3 · introspection matches the live tables
     const info = api.call("system.info", {}) as { version: string; languages: string[] };
@@ -521,14 +535,15 @@ async function main(): Promise<void> {
     const installedZh = path.join(installDir, "lib", "ordaxis", "MANUAL.zh.md");
     const installedRelease = path.join(installDir, "lib", "ordaxis", "release.json");
     const installedSpec = path.join(installDir, "lib", "ordaxis", "docs", SPEC_FILE);
+    const installedUninstall = path.join(installDir, "lib", "ordaxis", "uninstall.sh");
     const help = sh(installedCli, ["--help"]);
     const manualText = fs.existsSync(installedManual) ? fs.readFileSync(installedManual, "utf8") : "";
-    const installOk = inst.status === 0 && fs.existsSync(installedCli) && fs.existsSync(installedLauncher) && fs.existsSync(installedDesktop) && fs.existsSync(installedRelease) && fs.existsSync(installedManual) && fs.existsSync(installedZh) && fs.existsSync(installedSpec) && help.status === 0 && help.out.includes("ORDAXIS") && !manualText.includes("/home/hero/harness");
+    const installOk = inst.status === 0 && fs.existsSync(installedCli) && fs.existsSync(installedLauncher) && fs.existsSync(installedDesktop) && fs.existsSync(installedRelease) && fs.existsSync(installedManual) && fs.existsSync(installedZh) && fs.existsSync(installedSpec) && fs.existsSync(installedUninstall) && help.status === 0 && help.out.includes("ORDAXIS") && !manualText.includes("/home/hero/harness");
     add(
       "install",
       "installation into a non-root prefix works with launcher, desktop entry and portable manual",
       installOk,
-      installOk ? `prefix install · CLI + launcher + desktop entry + release manifest · manual paths portable · Chinese manual · spec ${SPEC_FILE}` : `install exit ${inst.status} · cli ${fs.existsSync(installedCli)} · launcher ${fs.existsSync(installedLauncher)} · desktop ${fs.existsSync(installedDesktop)} · manual ${fs.existsSync(installedManual)} · zh ${fs.existsSync(installedZh)} · release ${fs.existsSync(installedRelease)} · help ${help.status} ${(inst.stdout + inst.stderr).slice(-160)}`,
+      installOk ? `prefix install · CLI + launcher + desktop entry + uninstall + release manifest · manual paths portable · Chinese manual · spec ${SPEC_FILE}` : `install exit ${inst.status} · cli ${fs.existsSync(installedCli)} · launcher ${fs.existsSync(installedLauncher)} · desktop ${fs.existsSync(installedDesktop)} · manual ${fs.existsSync(installedManual)} · zh ${fs.existsSync(installedZh)} · release ${fs.existsSync(installedRelease)} · uninstall ${fs.existsSync(installedUninstall)} · help ${help.status} ${(inst.stdout + inst.stderr).slice(-160)}`,
     );
   } finally {
     fs.rmSync(installDir, { recursive: true, force: true });
@@ -677,7 +692,7 @@ async function main(): Promise<void> {
   const distAfter = fs.existsSync(distDir) ? fs.readdirSync(distDir).sort().map((f) => f + ":" + fs.statSync(path.join(distDir, f)).size).join(",") : "";
   const hermeticOk = releaseBefore === releaseAfter && distBefore === distAfter;
   add("hermetic", "acceptance verification does not mutate tracked release artifacts", hermeticOk, hermeticOk ? "release.json and dist/ unchanged by verify" : "release.json or dist/ changed during verify");
-  const tree = ["README.md", "MANUAL.md", "MANUAL.zh.md", "docs/SEMANTICS.md", "docs/PROJECTS.md", "docs/USABILITY_STUDY.md", "docs/ACCEPTANCE.md", "docs/VISION.md", "docs/PRIVACY.md", `docs/${SPEC_FILE}`, "projects/search-engine/graphs/search.ord.json", "projects/search-engine/SIGN-OFF.md", "projects/search-engine/USER_ACCEPTANCE.md", "projects/search-engine/acceptance.ts", "install.sh", "Makefile", "bin/ordaxis-launcher", "packaging/ordaxis.desktop", "scripts/build-deb.sh", "release.json"];
+  const tree = ["README.md", "MANUAL.md", "MANUAL.zh.md", "docs/SEMANTICS.md", "docs/PROJECTS.md", "docs/USABILITY_STUDY.md", "docs/ACCEPTANCE.md", "docs/VISION.md", "docs/PRIVACY.md", `docs/${SPEC_FILE}`, "install.sh", "uninstall.sh", "Makefile", "bin/ordaxis-launcher", "packaging/ordaxis.desktop", "scripts/build-deb.sh", "release.json", "package-lock.json", ".github/workflows/ci.yml"];
   const missing = tree.filter((f) => !fs.existsSync(path.join(ROOT, f)));
   add("deliverables", "every required release deliverable exists", missing.length === 0, missing.length ? `missing: ${missing.join(", ")}` : `${tree.length} deliverable files present`);
   const passed = items.filter((i) => i.pass).length;

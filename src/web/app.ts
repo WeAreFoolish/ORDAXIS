@@ -1299,6 +1299,43 @@ function showRenameProgram(): void {
   idIn.focus();
 }
 
+function showDeleteProgram(): void {
+  if (!S.view || S.view.derived) return;
+  const id = S.programId;
+  const body = qs<HTMLDivElement>("#modalBody");
+  body.replaceChildren();
+  body.append(h("h2", "", t("deleteProgramTitle")));
+  body.append(h("div", "hint", t("deleteProgramHint", { id })));
+  const label = h("label", "check");
+  const keep = h("input");
+  keep.type = "checkbox";
+  label.append(keep, document.createTextNode(" " + t("deleteTrash")));
+  body.append(label);
+  const row = h("div", "btn-row");
+  const confirm = h("button", "primary danger", t("deleteProgramConfirm"));
+  confirm.addEventListener("click", () => {
+    void (async () => {
+      try {
+        await call("graph.delete", { id, confirm: true, trash: keep.checked });
+        closeModal();
+        toast(t("deleteDone", { id }));
+        await loadPrograms();
+        const next = S.list.find((p) => !p.derived);
+        if (next) await openProgram(next.id);
+        else window.location.reload();
+      } catch (e) {
+        toast(e instanceof ApiErr ? (S.lang === "zh" ? e.zh : e.message) : (e as Error).message, true);
+      }
+    })();
+  });
+  const cancel = h("button", "ghost", t("cancel"));
+  cancel.addEventListener("click", closeModal);
+  row.append(confirm, cancel);
+  body.append(row);
+  qs<HTMLDivElement>("#modal").hidden = false;
+  cancel.focus();
+}
+
 function showRenameUnit(unitId: string): void {
   const body = qs<HTMLDivElement>("#modalBody");
   body.replaceChildren();
@@ -1393,9 +1430,12 @@ function renderProgramCard(box: HTMLDivElement): void {
     const ren = h("button", "ghost small", t("renameProgram"));
     ren.addEventListener("click", showRenameProgram);
     row.append(ren);
-    const del = h("button", "ghost small", t("newProgram"));
-    del.addEventListener("click", showNewProgram);
+    const del = h("button", "ghost small danger", t("deleteProgram"));
+    del.addEventListener("click", showDeleteProgram);
     row.append(del);
+    const newBtn = h("button", "ghost small", t("newProgram"));
+    newBtn.addEventListener("click", showNewProgram);
+    row.append(newBtn);
   }
   sec.append(row);
   box.append(sec);
@@ -3322,6 +3362,18 @@ function watchEvents(): void {
           await refreshView();
           if (S.selected) await selectIcon(S.selected, true);
         })();
+      } else if (msg.type === "deleted") {
+        if (msg.id === S.programId) {
+          toast(t("deletedElsewhere"));
+          void (async () => {
+            await loadPrograms();
+            const next = S.list.find((p) => !p.derived);
+            if (next) await openProgram(next.id);
+            else window.location.reload();
+          })();
+        } else {
+          void loadPrograms();
+        }
       }
     });
   } catch {

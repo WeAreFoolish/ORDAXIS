@@ -36,16 +36,24 @@ in [CHANGELOG.md](../CHANGELOG.md).
 
 ## Current invariants
 
-* The store uses an inter-process lock, revalidates cached records against disk
-  head/log signatures, and commits are re-read/validated; multi-program
-  refactors commit atomically or roll back.
-* `graph.read`/store getters return cloned graphs; layout cache is keyed by
-  content hash, so mutation through a returned object cannot corrupt store or
-  drawings.
+* The store uses an inter-process lock with owner PID/token metadata and no
+  busy-spin; cached records revalidate against disk head/log signatures; commits
+  are re-read/validated; multi-program commits and project imports (including
+  host assets) are staged through a recovery journal and recover/rollback on
+  crash, with head repair under the lock.
+* `graph.read`/store getters return cloned graphs, and cached derived payloads
+  (`checkOf`, layout) are serialized snapshots returned independently, so
+  mutation through a returned object cannot corrupt store, checks or drawings.
+* `graph.delete` (also CLI `ordaxis delete <id> --yes [--trash]`, MCP
+  `graph_delete`, workspace Delete program) refuses reserved ids, requires
+  explicit confirmation, removes revisions and session references, and can keep
+  an explicit recoverable copy under `trash/`.
 * `graph.diff` computes call-site impact over both old and new call edges;
   `graph.rename` updates component source references and the saved session.
 * `verify.ts` compares a fresh reproducible `.deb` build against committed
-  `release.json`/`dist`, and fails if they diverge.
+  `release.json`/`dist`, fails if they diverge, and fails if the git worktree is
+  dirty; `lint:docs` checks referenced files, privacy claims -> real API methods,
+  CI platform/toolchain and lockfile consistency.
 * Server-assigned revision authors: HTTP edits are `human`, MCP edits are
   `agent`; data directories are 0700 and files 0600; CSP/frame headers and SSE
   heartbeat/backpressure are enabled.

@@ -228,5 +228,12 @@
   "olderRevisions": "更早的版本",
   "compareRevision": "与当前比较",
   "diffTitle": "版本差异",
-  "diffNoChange": "没有结构差异。"
+  "diffNoChange": "没有结构差异。",
+  "deleteProgram": "删除程序",
+  "deleteProgramTitle": "删除程序",
+  "deleteProgramHint": "删除 {id} 及其所有版本。除非保留可恢复副本，否则无法撤销。",
+  "deleteTrash": "在 trash/ 中保留可恢复副本",
+  "deleteProgramConfirm": "删除程序",
+  "deleteDone": "已删除 {id}",
+  "deletedElsewhere": "该程序已在其他视图中被删除"
 }

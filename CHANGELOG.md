@@ -19,7 +19,16 @@
   spatial drawing/overview checkers, release-artifact freshness gate, Node 26
   declarations/CI, self-model live spec/mission table, privacy/data retention,
   transport-assigned authors, CSP/frame headers and SSE heartbeat/backpressure.
-- Search-engine project built entirely on ORDAXIS (`projects/search-engine`): whitelist crawling, quality/duplicate filtering, full query syntax (AND/OR/NOT, phrases, fields, grouping, prefix wildcard), FTS ranking/snippets, CLI/MCP/HTTP host, signed declaration and 7/7 user-path acceptance.
+- Search demo withdrawn from the product after a failed delivery/acceptance
+  review; search is now a separate workstream and is not claimed here.
+- Round 4 audit fixes: real `graph.delete` API/CLI/MCP/UI with confirmation,
+  reserved-id refusal, session cleanup and optional trash; immutable derived
+  cache responses; lock owner/PID liveness without busy-spin; recovery journal
+  for atomic multi-program/import commits (including assets) with startup
+  rollback; Debian/Node 26 CI with npm lockfile; truthful docs gate checking
+  referenced files, privacy claims, CI/toolchain and clean git verification;
+  search-project claims/scripts/tests removed; legacy-install doctor warning,
+  uninstall in package, Debian dependency/preflight documentation.
 
 ## 5.4.1 — 2026
 

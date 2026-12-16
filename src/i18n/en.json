@@ -228,5 +228,12 @@
   "olderRevisions": "Older revisions",
   "compareRevision": "Compare with current",
   "diffTitle": "Revision difference",
-  "diffNoChange": "No structural difference."
+  "diffNoChange": "No structural difference.",
+  "deleteProgram": "Delete program",
+  "deleteProgramTitle": "Delete program",
+  "deleteProgramHint": "Delete {id} and all of its revisions. This cannot be undone unless you keep a recoverable copy.",
+  "deleteTrash": "Keep a recoverable copy in trash/",
+  "deleteProgramConfirm": "Delete program",
+  "deleteDone": "Deleted {id}",
+  "deletedElsewhere": "This program was deleted in another view"
 }
