@@ -1,0 +1,189 @@
+{
+  "format": "ordaxis/graph@1",
+  "id": "start",
+  "title": {
+    "en": "Start here — sum 1..n",
+    "zh": "从这里开始 — 求和 1..n"
+  },
+  "entry": "main",
+  "units": [
+    {
+      "id": "main",
+      "title": {
+        "en": "start here",
+        "zh": "从这里开始"
+      },
+      "params": [],
+      "result": "Unit",
+      "body": [
+        {
+          "k": "act",
+          "id": "m7",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "ORDAXIS — one graph, one machine."
+            }
+          }
+        },
+        {
+          "k": "act",
+          "id": "m8",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "sum(10) ="
+            }
+          }
+        },
+        {
+          "k": "call",
+          "id": "m9",
+          "unit": "sum",
+          "args": {
+            "n": {
+              "lit": 10
+            }
+          },
+          "into": "r"
+        },
+        {
+          "k": "act",
+          "id": "m10",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "op": "text/of-int",
+              "args": [
+                {
+                  "var": "r"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "k": "act",
+          "id": "m11",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "Open a program on the left, or press Next step to watch this one run."
+            }
+          }
+        },
+        {
+          "k": "ret",
+          "id": "m12",
+          "value": {
+            "lit": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "sum",
+      "title": {
+        "en": "sum 1..n",
+        "zh": "求和 1..n"
+      },
+      "params": [
+        {
+          "name": "n",
+          "ty": "Int"
+        }
+      ],
+      "result": "Int",
+      "body": [
+        {
+          "k": "act",
+          "id": "s1",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "lit": 0
+            }
+          },
+          "into": "total",
+          "note": {
+            "en": "start the accumulator",
+            "zh": "累加器置零"
+          }
+        },
+        {
+          "k": "act",
+          "id": "s2",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "lit": 1
+            }
+          },
+          "into": "i"
+        },
+        {
+          "k": "loop",
+          "id": "s5",
+          "while": {
+            "op": "int/le",
+            "args": [
+              {
+                "var": "i"
+              },
+              {
+                "var": "n"
+              }
+            ]
+          },
+          "body": [
+            {
+              "k": "act",
+              "id": "s3",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "op": "int/add",
+                  "args": [
+                    {
+                      "var": "total"
+                    },
+                    {
+                      "var": "i"
+                    }
+                  ]
+                }
+              },
+              "into": "total"
+            },
+            {
+              "k": "act",
+              "id": "s4",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "op": "int/add",
+                  "args": [
+                    {
+                      "var": "i"
+                    },
+                    {
+                      "lit": 1
+                    }
+                  ]
+                }
+              },
+              "into": "i"
+            }
+          ]
+        },
+        {
+          "k": "ret",
+          "id": "s6",
+          "value": {
+            "var": "total"
+          }
+        }
+      ]
+    }
+  ]
+}

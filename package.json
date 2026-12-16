@@ -1,0 +1,29 @@
+{
+  "name": "ordaxis",
+  "version": "5.4.2",
+  "private": true,
+  "type": "module",
+  "description": "ORDAXIS \u2014 a general-purpose, graph-native programming system",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "start": "node --no-warnings src/main.ts serve",
+    "mcp": "node --no-warnings src/main.ts mcp",
+    "test": "node --test tests/core.test.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint:controlled": "node scripts/check-controlled.ts",
+    "verify": "node scripts/verify.ts",
+    "ui:smoke": "node scripts/ui-smoke.ts",
+    "doctor": "node --no-warnings src/main.ts doctor",
+    "capture": "node --no-warnings scripts/capture.ts",
+    "deb": "bash scripts/build-deb.sh",
+    "lint:docs": "node scripts/check-docs.ts",
+    "search:demo": "node --no-warnings projects/search-engine/src/cli.ts demo",
+    "search:acceptance": "node --no-warnings projects/search-engine/acceptance.ts"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

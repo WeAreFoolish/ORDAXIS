@@ -1,0 +1,3 @@
+#!/bin/sh
+# ORDAXIS launcher (repository checkout). install.sh writes a system wrapper.
+exec node --no-warnings "$(dirname "$0")/../src/main.ts" "$@"

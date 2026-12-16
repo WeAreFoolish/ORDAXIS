@@ -1,0 +1,6 @@
+var/
+node_modules/
+*.tmp-*
+.lock/
+staging/
+quarantine/

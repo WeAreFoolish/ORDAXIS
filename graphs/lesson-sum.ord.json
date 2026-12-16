@@ -1,0 +1,146 @@
+{
+  "format": "ordaxis/graph@1",
+  "id": "lesson-sum",
+  "title": {
+    "en": "Exercise 1 — complete the sum",
+    "zh": "练习 1 — 补全求和"
+  },
+  "entry": "main",
+  "units": [
+    {
+      "id": "main",
+      "title": {
+        "en": "sum 1..n",
+        "zh": "求和 1..n"
+      },
+      "params": [
+        {
+          "name": "n",
+          "ty": "Int"
+        }
+      ],
+      "result": "Int",
+      "body": [
+        {
+          "k": "act",
+          "id": "s1",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "lit": 0
+            }
+          },
+          "into": "total"
+        },
+        {
+          "k": "act",
+          "id": "s2",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "lit": 1
+            }
+          },
+          "into": "i"
+        },
+        {
+          "k": "loop",
+          "id": "s5",
+          "while": {
+            "op": "int/le",
+            "args": [
+              {
+                "var": "i"
+              },
+              {
+                "var": "n"
+              }
+            ]
+          },
+          "body": [
+            {
+              "k": "act",
+              "id": "s3",
+              "op": "?",
+              "args": {
+                "left": {
+                  "var": "total"
+                },
+                "right": {
+                  "var": "i"
+                }
+              },
+              "into": "total",
+              "blank": {
+                "options": [
+                  "int/add",
+                  "int/sub",
+                  "int/mul",
+                  "int/max"
+                ]
+              },
+              "note": {
+                "en": "fill the operator",
+                "zh": "填写算子"
+              }
+            },
+            {
+              "k": "act",
+              "id": "s4",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "op": "int/add",
+                  "args": [
+                    {
+                      "var": "i"
+                    },
+                    {
+                      "lit": 1
+                    }
+                  ]
+                }
+              },
+              "into": "i"
+            }
+          ]
+        },
+        {
+          "k": "ret",
+          "id": "s6",
+          "value": {
+            "var": "total"
+          }
+        }
+      ]
+    }
+  ],
+  "task": {
+    "en": "The loop should add every i to total. Choose the operator in the highlighted icon, then run the checks.",
+    "zh": "循环应把每个 i 累加到 total。为高亮图标选择算子，然后运行检查。"
+  },
+  "checks": [
+    {
+      "args": [
+        0
+      ],
+      "expect": 0,
+      "note": {
+        "en": "empty range",
+        "zh": "空范围"
+      }
+    },
+    {
+      "args": [
+        5
+      ],
+      "expect": 15
+    },
+    {
+      "args": [
+        100
+      ],
+      "expect": 5050
+    }
+  ]
+}

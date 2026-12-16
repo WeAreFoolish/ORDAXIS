@@ -1,0 +1,159 @@
+{
+  "format": "ordaxis/graph@1",
+  "id": "lesson-gcd",
+  "title": {
+    "en": "Exercise 2 — complete Euclid",
+    "zh": "练习 2 — 补全欧几里得"
+  },
+  "entry": "main",
+  "units": [
+    {
+      "id": "main",
+      "title": {
+        "en": "gcd by Euclid",
+        "zh": "欧几里得求最大公约数"
+      },
+      "params": [
+        {
+          "name": "a",
+          "ty": "Int"
+        },
+        {
+          "name": "b",
+          "ty": "Int"
+        }
+      ],
+      "result": "Int",
+      "body": [
+        {
+          "k": "act",
+          "id": "s1",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "var": "a"
+            }
+          },
+          "into": "x"
+        },
+        {
+          "k": "act",
+          "id": "s2",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "var": "b"
+            }
+          },
+          "into": "y"
+        },
+        {
+          "k": "loop",
+          "id": "s6",
+          "while": {
+            "op": "int/gt",
+            "args": [
+              {
+                "var": "y"
+              },
+              {
+                "lit": 0
+              }
+            ]
+          },
+          "body": [
+            {
+              "k": "act",
+              "id": "s3",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "var": "y"
+                }
+              },
+              "into": "t"
+            },
+            {
+              "k": "act",
+              "id": "s4",
+              "op": "?",
+              "args": {
+                "left": {
+                  "var": "x"
+                },
+                "right": {
+                  "var": "y"
+                }
+              },
+              "into": "y",
+              "blank": {
+                "options": [
+                  "int/mod",
+                  "int/div",
+                  "int/sub",
+                  "int/min"
+                ]
+              },
+              "note": {
+                "en": "the remainder step",
+                "zh": "取余步骤"
+              }
+            },
+            {
+              "k": "act",
+              "id": "s5",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "var": "t"
+                }
+              },
+              "into": "x"
+            }
+          ]
+        },
+        {
+          "k": "ret",
+          "id": "s7",
+          "value": {
+            "var": "x"
+          }
+        }
+      ]
+    }
+  ],
+  "task": {
+    "en": "Euclid replaces the larger pair by (y, x mod y). Choose the operator that keeps the invariant.",
+    "zh": "欧几里得把数对替换为 (y, x mod y)。选择保持不变式的算子。"
+  },
+  "checks": [
+    {
+      "args": [
+        12,
+        18
+      ],
+      "expect": 6
+    },
+    {
+      "args": [
+        7,
+        13
+      ],
+      "expect": 1
+    },
+    {
+      "args": [
+        0,
+        5
+      ],
+      "expect": 5
+    },
+    {
+      "args": [
+        270,
+        192
+      ],
+      "expect": 6
+    }
+  ]
+}

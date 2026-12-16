@@ -1,0 +1,93 @@
+ORDAXIS — Product Specification
+Version: V5.4.2
+Status: Product Baseline
+Scope: Complete Product
+
+This specification defines ORDAXIS's positioning, governing principles, ten product characteristics, and acceptance requirements. It specifies required outcomes, not implementation design. The Agent team determines the architecture, data structures, algorithms, graph types, frameworks, and procedures needed to meet it.
+
+Note: ORDAXIS is a newly developed, general-purpose visual programming language. Its market positioning is clear: replace the talent-intensive, low-velocity text-based coding paradigm with an intuitive, high-efficiency visual programming paradigm. Its winning strategy doesn’t hinge on low-level language performance or a deep ecosystem moat. Instead, it’s about the ability to instantly translate “idea = algorithm” into reality—simplifying project creation, maintenance, and refactoring into a process of intuitive, efficient algorithm graph editing. Concretely, this means that rewriting large-scale projects is no longer crippled by the text-based paradigm’s years-long timelines, high risk, and massive labor costs. You just spend an afternoon mapping out the logic layers of the algorithm graph, then knock out the entire rewrite and testing cycle within a single day—all while sipping your coffee.
+
+I. Product Positioning and Governing Principles
+
+ORDAXIS is a general-purpose programming system whose programs are natively represented and executed as graphs. It centers programming on algorithmic structure rather than text syntax, grounds program representation and processing in machine-processable mathematics, and gives humans and Agents shared access to the same program semantics. It supports general computation, graph-based self-representation, and live self-modification.
+
+The following principles govern interpretation of the ten characteristics; they do not add product features:
+• Algorithm over Syntax; Structure as the Objective: Users primarily construct and reason about algorithmic structures. Text syntax is not the primary programming object or the main barrier to programming.
+• Graph as the Authoritative Representation: The graph is the program's authoritative representation. Text, generated code, and other views are derived and MUST NOT define competing program semantics.
+• Mathematics as a Foundation for Practice: Mathematical definitions are part of program representation and processing. They support formal checking, reasoning, structural analysis, and optimization.
+
+Normative terms: MUST and MUST NOT state binding requirements; MAY identifies an optional choice. An “authoritative graph” defines the program; a “derived representation” cannot independently define its meaning; a “running instance” is the live executing system.
+
+II. Product Characteristics
+
+1. Assignment-Style Visual Graph Programming（答题式可视化图形编程）
+
+Users primarily construct, understand, and change algorithms through graph structures, with the directness of completing an algorithm assignment. The graph expresses the algorithm; text syntax is not the main programming task.
+
+Acceptance: A user can construct, inspect, modify, and run a representative program through graphical interaction. This MUST NOT amount to entering text code into node-shaped fields.
+
+2. Mathematics-native（数学原生）
+
+Core program elements, their relations, and the semantics that govern them MUST have explicit, machine-processable mathematical definitions. These definitions participate in program representation and processing, enabling formal checking, reasoning, structural analysis, and optimization. Displaying formulas without using them in the system does not qualify.
+
+Acceptance: Demonstrate mathematical definitions being used both to check or reason about a program's structure or semantics and to evaluate or apply an optimization to that program. The result MUST be traceable to the formalized elements.
+
+3. Progressive Observability（渐进式可观测性）
+
+The system MUST let users move from an overview to relevant details of graph structure, program semantics, and runtime state. It MUST make relevant detail accessible without exposing all complexity at once or hiding information needed to understand or operate the program.
+
+Acceptance: The same program can be inspected from overview through graph and semantic detail to runtime state. Changing the observation level does not change program meaning or behavior.
+
+4. Turing Completeness（图灵完备）
+
+ORDAXIS MUST support general-purpose computation; it MUST NOT be confined to simple workflows, fixed templates, or a finite set of algorithm categories.
+
+Acceptance: Demonstrate computational universality through ORDAXIS's native graph representation and execution path, not solely through theory, an independent simulator, or external text code.
+
+5. Visual Self-Representation（图形化自描述） and Live Self-Modification（实时自修改）
+
+Visual Self-Representation: ORDAXIS MUST represent its actual system structures and runtime mechanisms through its own graph system. These graphs MUST correspond to the actual system, not merely illustrate it.
+
+Live Self-Modification: While a running instance is executing, ORDAXIS MUST be able to modify its own graph definitions, structures, or behavior. The change MUST take effect in that same instance; a change effective only after a restart or rebuild does not qualify.
+
+Acceptance: Demonstrate graphs corresponding to actual system structures and runtime mechanisms; modify one of those graphs during execution; and verify the resulting behavior change in the same running instance.
+
+6. Human–Agent Collaboration and Agent Friendliness（人机协同、Agent 友好）
+
+Humans and Agents MUST be able to inspect, query, understand, and modify program structures through the same authoritative representation and semantics. Agents MUST work directly with graph structures, not merely simulate human interaction or edit a derived text representation.
+
+Acceptance: Demonstrate a human and an Agent inspecting and modifying the same program. Their operations MUST produce mutually understandable results consistent with the authoritative graph and its execution behavior. The Agent team determines the interface mechanisms.
+
+7. Controlled TypeScript Foundation（受控 TypeScript 基础）
+
+Controlled TypeScript is the implementation foundation. It does not make TypeScript source the authoritative program representation or require users to program in TypeScript. The Agent team defines and maintains the supported TypeScript subset and its constraints.
+
+Acceptance: The implementation follows a documented Controlled TypeScript scope. The graph remains the authoritative program representation; full TypeScript support is not required.
+
+8. Graph-native Design and Unified Semantics（图形原生与统一语义）
+
+All authoritative program meaning MUST reside in the graph. Graph construction, human and Agent operations, internal processing, and execution MUST interpret that graph consistently. Derived representations cannot redefine program behavior. Note:​ This project doubles as a social-good initiative; one of its core missions is to provide a tailor-made solution for individuals with bipolar disorder—people who have a clear drive to code, but have long struggled to focus on learning any modern programming language due to verbose technical documentation, counterintuitive code flows, deeply nested structures, and fragmented toolchains.
+
+Acceptance: Demonstrate that a change to the authoritative graph is interpreted consistently by human operations, Agent operations, and execution. No derived representation can independently redefine the program's behavior.
+
+9. Debian-only
+
+Debian GNU/Linux is the sole officially supported operating system. Support or compatibility with other operating systems is outside the product requirement.
+
+Acceptance: ORDAXIS installs, runs, and passes core-functionality verification on Debian GNU/Linux.
+
+10. Bipolar-friendly（躁郁症友好）
+
+ORDAXIS MUST account for difficulties that some users with bipolar disorder may experience when starting, sustaining, or resuming work. It MUST reduce cognitive and interaction burden, support work in manageable segments, and make interrupted work easy to resume without assuming that every user has the same needs. Note: This project doubles as a social-good initiative; one of its core missions is to provide a tailor-made solution for individuals with bipolar disorder—people who have a clear drive to code, but have long struggled to focus on learning any modern programming language due to verbose technical documentation, counterintuitive code flows, deeply nested structures, and fragmented toolchains.
+
+Acceptance: Users can start with little setup, leave work in a recoverable state, and return to a clear view of current progress and the next actionable step.
+
+III. Product Boundaries
+
+Requirements are limited to the positioning, governing principles, and ten characteristics in this specification. Additional product characteristics, philosophies, technical mandates, or platform commitments MUST NOT be added without authorization. Necessary research and implementation choices remain the Agent team's responsibility, provided they do not contradict these requirements. Research directions and implementation mechanisms do not become product requirements unless explicitly adopted here.
+
+IV. Overall Acceptance
+
+The integrated ORDAXIS product MUST demonstrate all ten characteristics through operable product demonstrations and verifiable evidence appropriate to each characteristic. Each requirement MUST be independently traceable to observable product behavior or other relevant verification evidence. Evidence MAY support multiple characteristics, but code snippets, interface declarations, static pages, conceptual demonstrations, isolated prototypes, or claims of completion do not establish acceptance on their own.
+
+This specification defines what ORDAXIS MUST deliver, not how the Agent team MUST implement it.

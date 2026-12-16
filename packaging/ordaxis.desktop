@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ORDAXIS
+Name[zh]=ORDAXIS
+Comment=Graph-native algorithm notebook with a calm workspace
+Comment[zh]=图形原生算法笔记本，平静的工作区
+Exec=ordaxis-launcher
+Terminal=false
+Categories=Development;Education;
+StartupNotify=true

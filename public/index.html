@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORDAXIS — graph-native programming</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand" title="ORDAXIS">
+    <span class="mark" aria-hidden="true"></span>
+    <span class="name">ORDAXIS</span>
+    <span class="ver">V{{VERSION}}</span>
+  </div>
+
+  <nav id="units" class="units" aria-label="units"></nav>
+
+  <div class="controls">
+    <div class="depth" id="depth" role="group" aria-label="observation depth">
+      <button data-depth="0" title="overview">L0</button>
+      <button data-depth="1" title="silhouette">L1</button>
+      <button data-depth="2" title="detail">L2</button>
+      <button data-depth="3" title="runtime">L3</button>
+    </div>
+    <label class="lang">
+      <span class="sr" id="langLabel">Language</span>
+      <select id="lang">
+        <option value="en">English</option>
+        <option value="zh">中文</option>
+      </select>
+    </label>
+    <button id="calmToggle" class="ghost" title="calm mode"></button>
+    <button id="fontToggle" class="ghost round" title="Text size">Aa</button>
+    <button id="focus" class="ghost" title="focus mode"></button>
+    <button id="help" class="ghost round" title="help">?</button>
+  </div>
+</header>
+
+<main id="main">
+  <aside class="rail" id="rail">
+    <section id="resumeBox" class="resume" hidden></section>
+
+    <section class="rail-sec">
+      <h2 id="programsTitle">Programs</h2>
+      <div id="programs" class="list"></div>
+    </section>
+
+    <section class="rail-sec" id="lessonsSec">
+      <h2 id="lessonsTitle">Exercises</h2>
+      <div id="lessons" class="list lessons"></div>
+    </section>
+
+    <section class="rail-sec">
+      <details class="rail-adv">
+        <summary id="systemTitle">System</summary>
+        <div id="checks" class="checks"></div>
+        <button id="selfcheck" class="link"></button>
+      </details>
+    </section>
+  </aside>
+
+  <section class="stage" id="stage">
+    <div class="stage-head">
+      <div class="title-wrap">
+        <h1 id="progTitle">—</h1>
+        <div id="progMeta" class="meta"></div>
+      </div>
+      <div id="taskBox" class="task" hidden></div>
+    </div>
+    <div id="banner" class="banner" hidden></div>
+    <div id="canvas" class="canvas" tabindex="0"></div>
+    <div class="stage-foot">
+      <span id="ghostHint" class="meta"></span>
+      <span class="spacer"></span>
+      <span id="hashMeta" class="meta mono"></span>
+      <div class="zoom">
+        <button id="zoomOut" class="ghost small" title="zoom out">−</button>
+        <button id="zoomFit" class="ghost small" title="fit">fit</button>
+        <button id="zoomIn" class="ghost small" title="zoom in">+</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="inspector" id="inspectorPanel">
+    <h2 id="inspectorTitle">Inspector</h2>
+    <div id="inspector" class="insp-body"></div>
+    <div class="note">
+      <label for="pauseNote" id="noteLabel">Where I stopped</label>
+      <textarea id="pauseNote" rows="3"></textarea>
+      <div id="noteQuick" class="btn-row note-quick"></div>
+      <button id="saveNote" class="ghost small"></button>
+    </div>
+  </aside>
+</main>
+
+<footer class="dock">
+  <div class="runbar">
+    <div class="run-controls">
+      <button id="next" class="primary"></button>
+      <button id="step25" class="ghost"></button>
+      <button id="finish" class="ghost"></button>
+      <button id="cancelRun" class="ghost danger" hidden></button>
+      <button id="reset" class="ghost"></button>
+      <span id="runStatus" class="chip"></span>
+      <span id="runSteps" class="meta"></span>
+    </div>
+    <div id="params" class="params"></div>
+    <div class="run-out">
+      <div class="out-head"><span id="outLabel">Output</span><span id="result" class="mono"></span></div>
+      <pre id="output" class="output"></pre>
+      <div class="vars-wrap">
+        <span id="varsLabel" class="meta">Variables</span>
+        <div id="vars" class="vars"></div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<div id="modal" class="modal" hidden><div class="modal-body" id="modalBody"></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

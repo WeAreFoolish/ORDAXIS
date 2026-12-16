@@ -1,0 +1,851 @@
+{
+  "format": "ordaxis/graph@1",
+  "id": "algorithms",
+  "title": {
+    "en": "Algorithms — recursion, branches, lists",
+    "zh": "算法 — 分支、循环与列表"
+  },
+  "entry": "main",
+  "units": [
+    {
+      "id": "main",
+      "title": {
+        "en": "four algorithms, one machine",
+        "zh": "四个算法，一台机器"
+      },
+      "params": [],
+      "result": "Unit",
+      "body": [
+        {
+          "k": "act",
+          "id": "a38",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "factorial(5) ="
+            }
+          }
+        },
+        {
+          "k": "call",
+          "id": "a39",
+          "unit": "fact",
+          "args": {
+            "n": {
+              "lit": 5
+            }
+          },
+          "into": "f5"
+        },
+        {
+          "k": "act",
+          "id": "a40",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "op": "text/of-int",
+              "args": [
+                {
+                  "var": "f5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "k": "act",
+          "id": "a41",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "gcd(1071, 462) ="
+            }
+          }
+        },
+        {
+          "k": "call",
+          "id": "a42",
+          "unit": "gcd",
+          "args": {
+            "a": {
+              "lit": 1071
+            },
+            "b": {
+              "lit": 462
+            }
+          },
+          "into": "g"
+        },
+        {
+          "k": "act",
+          "id": "a43",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "op": "text/of-int",
+              "args": [
+                {
+                  "var": "g"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "k": "act",
+          "id": "a44",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "collatz length of 27 ="
+            }
+          }
+        },
+        {
+          "k": "call",
+          "id": "a45",
+          "unit": "collatz",
+          "args": {
+            "n": {
+              "lit": 27
+            }
+          },
+          "into": "z"
+        },
+        {
+          "k": "act",
+          "id": "a46",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "op": "text/of-int",
+              "args": [
+                {
+                  "var": "z"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "k": "act",
+          "id": "a47",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "sort [5 3 9 1 7 5] ="
+            }
+          }
+        },
+        {
+          "k": "call",
+          "id": "a48",
+          "unit": "sort",
+          "args": {
+            "xs": {
+              "lit": [
+                5,
+                3,
+                9,
+                1,
+                7,
+                5
+              ]
+            }
+          },
+          "into": "s"
+        },
+        {
+          "k": "act",
+          "id": "a49",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "op": "core/show",
+              "args": [
+                {
+                  "var": "s"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "k": "ret",
+          "id": "a50",
+          "value": {
+            "lit": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "fact",
+      "title": {
+        "en": "factorial",
+        "zh": "阶乘"
+      },
+      "params": [
+        {
+          "name": "n",
+          "ty": "Int"
+        }
+      ],
+      "result": "Int",
+      "body": [
+        {
+          "k": "act",
+          "id": "f1",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "lit": 1
+            }
+          },
+          "into": "total"
+        },
+        {
+          "k": "act",
+          "id": "f2",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "lit": 2
+            }
+          },
+          "into": "i"
+        },
+        {
+          "k": "loop",
+          "id": "f5",
+          "while": {
+            "op": "int/le",
+            "args": [
+              {
+                "var": "i"
+              },
+              {
+                "var": "n"
+              }
+            ]
+          },
+          "body": [
+            {
+              "k": "act",
+              "id": "f3",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "op": "int/mul",
+                  "args": [
+                    {
+                      "var": "total"
+                    },
+                    {
+                      "var": "i"
+                    }
+                  ]
+                }
+              },
+              "into": "total"
+            },
+            {
+              "k": "act",
+              "id": "f4",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "op": "int/add",
+                  "args": [
+                    {
+                      "var": "i"
+                    },
+                    {
+                      "lit": 1
+                    }
+                  ]
+                }
+              },
+              "into": "i"
+            }
+          ]
+        },
+        {
+          "k": "ret",
+          "id": "f6",
+          "value": {
+            "var": "total"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gcd",
+      "title": {
+        "en": "gcd by Euclid",
+        "zh": "欧几里得求最大公约数"
+      },
+      "params": [
+        {
+          "name": "a",
+          "ty": "Int"
+        },
+        {
+          "name": "b",
+          "ty": "Int"
+        }
+      ],
+      "result": "Int",
+      "body": [
+        {
+          "k": "act",
+          "id": "g7",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "var": "a"
+            }
+          },
+          "into": "x"
+        },
+        {
+          "k": "act",
+          "id": "g8",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "var": "b"
+            }
+          },
+          "into": "y"
+        },
+        {
+          "k": "loop",
+          "id": "g12",
+          "while": {
+            "op": "int/gt",
+            "args": [
+              {
+                "var": "y"
+              },
+              {
+                "lit": 0
+              }
+            ]
+          },
+          "body": [
+            {
+              "k": "act",
+              "id": "g9",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "var": "y"
+                }
+              },
+              "into": "t"
+            },
+            {
+              "k": "act",
+              "id": "g10",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "op": "int/mod",
+                  "args": [
+                    {
+                      "var": "x"
+                    },
+                    {
+                      "var": "y"
+                    }
+                  ]
+                }
+              },
+              "into": "y"
+            },
+            {
+              "k": "act",
+              "id": "g11",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "var": "t"
+                }
+              },
+              "into": "x"
+            }
+          ]
+        },
+        {
+          "k": "ret",
+          "id": "g13",
+          "value": {
+            "var": "x"
+          }
+        }
+      ]
+    },
+    {
+      "id": "collatz",
+      "title": {
+        "en": "Collatz length",
+        "zh": "考拉兹序列长度"
+      },
+      "params": [
+        {
+          "name": "n",
+          "ty": "Int"
+        }
+      ],
+      "result": "Int",
+      "body": [
+        {
+          "k": "act",
+          "id": "z14",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "var": "n"
+            }
+          },
+          "into": "x"
+        },
+        {
+          "k": "act",
+          "id": "z15",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "lit": 0
+            }
+          },
+          "into": "steps"
+        },
+        {
+          "k": "loop",
+          "id": "z20",
+          "while": {
+            "op": "core/not",
+            "args": [
+              {
+                "op": "core/eq",
+                "args": [
+                  {
+                    "var": "x"
+                  },
+                  {
+                    "lit": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "body": [
+            {
+              "k": "if",
+              "id": "z18",
+              "cond": {
+                "op": "core/eq",
+                "args": [
+                  {
+                    "op": "int/mod",
+                    "args": [
+                      {
+                        "var": "x"
+                      },
+                      {
+                        "lit": 2
+                      }
+                    ]
+                  },
+                  {
+                    "lit": 0
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "k": "act",
+                  "id": "z16",
+                  "op": "core/set",
+                  "args": {
+                    "value": {
+                      "op": "int/div",
+                      "args": [
+                        {
+                          "var": "x"
+                        },
+                        {
+                          "lit": 2
+                        }
+                      ]
+                    }
+                  },
+                  "into": "x"
+                }
+              ],
+              "else": [
+                {
+                  "k": "act",
+                  "id": "z17",
+                  "op": "core/set",
+                  "args": {
+                    "value": {
+                      "op": "int/add",
+                      "args": [
+                        {
+                          "op": "int/mul",
+                          "args": [
+                            {
+                              "lit": 3
+                            },
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        },
+                        {
+                          "lit": 1
+                        }
+                      ]
+                    }
+                  },
+                  "into": "x"
+                }
+              ]
+            },
+            {
+              "k": "act",
+              "id": "z19",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "op": "int/add",
+                  "args": [
+                    {
+                      "var": "steps"
+                    },
+                    {
+                      "lit": 1
+                    }
+                  ]
+                }
+              },
+              "into": "steps"
+            }
+          ]
+        },
+        {
+          "k": "ret",
+          "id": "z21",
+          "value": {
+            "var": "steps"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sort",
+      "title": {
+        "en": "selection sort",
+        "zh": "选择排序"
+      },
+      "params": [
+        {
+          "name": "xs",
+          "ty": "List Int"
+        }
+      ],
+      "result": "List Int",
+      "body": [
+        {
+          "k": "act",
+          "id": "o22",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "list/len",
+              "args": [
+                {
+                  "var": "xs"
+                }
+              ]
+            }
+          },
+          "into": "n"
+        },
+        {
+          "k": "act",
+          "id": "o23",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "var": "xs"
+            }
+          },
+          "into": "out"
+        },
+        {
+          "k": "act",
+          "id": "o24",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "lit": 0
+            }
+          },
+          "into": "i"
+        },
+        {
+          "k": "loop",
+          "id": "o36",
+          "while": {
+            "op": "int/lt",
+            "args": [
+              {
+                "var": "i"
+              },
+              {
+                "var": "n"
+              }
+            ]
+          },
+          "body": [
+            {
+              "k": "act",
+              "id": "o25",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "var": "i"
+                }
+              },
+              "into": "lo"
+            },
+            {
+              "k": "act",
+              "id": "o26",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "op": "int/add",
+                  "args": [
+                    {
+                      "var": "i"
+                    },
+                    {
+                      "lit": 1
+                    }
+                  ]
+                }
+              },
+              "into": "j"
+            },
+            {
+              "k": "loop",
+              "id": "o30",
+              "while": {
+                "op": "int/lt",
+                "args": [
+                  {
+                    "var": "j"
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              },
+              "body": [
+                {
+                  "k": "if",
+                  "id": "o28",
+                  "cond": {
+                    "op": "int/lt",
+                    "args": [
+                      {
+                        "op": "list/get",
+                        "args": [
+                          {
+                            "var": "out"
+                          },
+                          {
+                            "var": "j"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "list/get",
+                        "args": [
+                          {
+                            "var": "out"
+                          },
+                          {
+                            "var": "lo"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "k": "act",
+                      "id": "o27",
+                      "op": "core/set",
+                      "args": {
+                        "value": {
+                          "var": "j"
+                        }
+                      },
+                      "into": "lo"
+                    }
+                  ],
+                  "else": []
+                },
+                {
+                  "k": "act",
+                  "id": "o29",
+                  "op": "core/set",
+                  "args": {
+                    "value": {
+                      "op": "int/add",
+                      "args": [
+                        {
+                          "var": "j"
+                        },
+                        {
+                          "lit": 1
+                        }
+                      ]
+                    }
+                  },
+                  "into": "j"
+                }
+              ]
+            },
+            {
+              "k": "if",
+              "id": "o34",
+              "cond": {
+                "op": "core/not",
+                "args": [
+                  {
+                    "op": "core/eq",
+                    "args": [
+                      {
+                        "var": "i"
+                      },
+                      {
+                        "var": "lo"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "k": "act",
+                  "id": "o31",
+                  "op": "core/set",
+                  "args": {
+                    "value": {
+                      "op": "list/get",
+                      "args": [
+                        {
+                          "var": "out"
+                        },
+                        {
+                          "var": "i"
+                        }
+                      ]
+                    }
+                  },
+                  "into": "tmp"
+                },
+                {
+                  "k": "act",
+                  "id": "o32",
+                  "op": "core/set",
+                  "args": {
+                    "value": {
+                      "op": "list/set",
+                      "args": [
+                        {
+                          "var": "out"
+                        },
+                        {
+                          "var": "i"
+                        },
+                        {
+                          "op": "list/get",
+                          "args": [
+                            {
+                              "var": "out"
+                            },
+                            {
+                              "var": "lo"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "into": "out"
+                },
+                {
+                  "k": "act",
+                  "id": "o33",
+                  "op": "core/set",
+                  "args": {
+                    "value": {
+                      "op": "list/set",
+                      "args": [
+                        {
+                          "var": "out"
+                        },
+                        {
+                          "var": "lo"
+                        },
+                        {
+                          "var": "tmp"
+                        }
+                      ]
+                    }
+                  },
+                  "into": "out"
+                }
+              ],
+              "else": []
+            },
+            {
+              "k": "act",
+              "id": "o35",
+              "op": "core/set",
+              "args": {
+                "value": {
+                  "op": "int/add",
+                  "args": [
+                    {
+                      "var": "i"
+                    },
+                    {
+                      "lit": 1
+                    }
+                  ]
+                }
+              },
+              "into": "i"
+            }
+          ]
+        },
+        {
+          "k": "ret",
+          "id": "o37",
+          "value": {
+            "var": "out"
+          }
+        }
+      ]
+    }
+  ]
+}

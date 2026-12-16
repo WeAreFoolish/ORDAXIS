@@ -1,0 +1,61 @@
+#!/bin/sh
+# Double-click launcher: start the ORDAXIS workspace in the background and open
+# the browser, without leaving a Terminal window in the way.
+set -eu
+SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PORT=${ORDAXIS_PORT:-7787}
+DATA=${ORDAXIS_DATA:-$HOME/.local/share/ordaxis}
+URL="http://127.0.0.1:$PORT"
+LOG="$DATA/launcher.log"
+
+health() {
+  if command -v curl >/dev/null 2>&1 && curl -fsS "$URL/health" >/dev/null 2>&1; then return 0; fi
+  if command -v wget >/dev/null 2>&1 && wget -q -O /dev/null "$URL/health" >/dev/null 2>&1; then return 0; fi
+  if command -v node >/dev/null 2>&1; then
+    node -e "fetch(process.argv[1]).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" "$URL/health" >/dev/null 2>&1 && return 0
+  fi
+  return 1
+}
+
+open_url() {
+  if command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$URL" >/dev/null 2>&1 &
+  elif command -v gio >/dev/null 2>&1; then
+    gio open "$URL" >/dev/null 2>&1 &
+  else
+    echo "Open $URL in your browser."
+  fi
+}
+
+if health; then
+  open_url
+  exit 0
+fi
+
+if [ -x "$SELF_DIR/ordaxis" ]; then
+  ORD="$SELF_DIR/ordaxis"
+elif command -v ordaxis >/dev/null 2>&1; then
+  ORD=$(command -v ordaxis)
+elif [ -f /usr/local/lib/ordaxis/src/main.ts ]; then
+  ORD="node --no-warnings /usr/local/lib/ordaxis/src/main.ts"
+elif [ -f "$SELF_DIR/../src/main.ts" ]; then
+  ORD="node --no-warnings $SELF_DIR/../src/main.ts"
+else
+  echo "ORDAXIS is not installed. Install it first, or run ./bin/ordaxis serve from the project folder." >&2
+  exit 1
+fi
+
+mkdir -p "$DATA"
+nohup $ORD serve --port "$PORT" --data "$DATA" >"$LOG" 2>&1 &
+echo $! > "$DATA/launcher.pid"
+i=0
+while [ "$i" -lt 80 ]; do
+  if health; then
+    open_url
+    exit 0
+  fi
+  sleep 0.2
+  i=$((i + 1))
+done
+echo "ORDAXIS did not start; see $LOG" >&2
+exit 1

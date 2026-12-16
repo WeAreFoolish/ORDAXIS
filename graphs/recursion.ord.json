@@ -1,0 +1,403 @@
+{
+  "format": "ordaxis/graph@1",
+  "id": "recursion",
+  "title": {
+    "en": "Recursion and cases",
+    "zh": "递归与分情况"
+  },
+  "entry": "main",
+  "units": [
+    {
+      "id": "main",
+      "title": {
+        "en": "recursion, and a case",
+        "zh": "递归与分情况"
+      },
+      "params": [],
+      "result": "Unit",
+      "body": [
+        {
+          "id": "m1",
+          "k": "act",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "fib(10) ="
+            }
+          }
+        },
+        {
+          "id": "m2",
+          "k": "call",
+          "unit": "fib",
+          "args": {
+            "n": {
+              "lit": 10
+            }
+          },
+          "into": "f"
+        },
+        {
+          "id": "m3",
+          "k": "act",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "op": "text/of-int",
+              "args": [
+                {
+                  "var": "f"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "m4",
+          "k": "act",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "sumr(100) ="
+            }
+          }
+        },
+        {
+          "id": "m5",
+          "k": "call",
+          "unit": "sumr",
+          "args": {
+            "n": {
+              "lit": 100
+            }
+          },
+          "into": "s"
+        },
+        {
+          "id": "m6",
+          "k": "act",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "op": "text/of-int",
+              "args": [
+                {
+                  "var": "s"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "m7",
+          "k": "act",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "classify(0), classify(1), classify(7):"
+            }
+          }
+        },
+        {
+          "id": "m8",
+          "k": "call",
+          "unit": "classify",
+          "args": {
+            "n": {
+              "lit": 0
+            }
+          },
+          "into": "z"
+        },
+        {
+          "id": "m9",
+          "k": "act",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "var": "z"
+            }
+          }
+        },
+        {
+          "id": "m10",
+          "k": "call",
+          "unit": "classify",
+          "args": {
+            "n": {
+              "lit": 1
+            }
+          },
+          "into": "o"
+        },
+        {
+          "id": "m11",
+          "k": "act",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "var": "o"
+            }
+          }
+        },
+        {
+          "id": "m12",
+          "k": "call",
+          "unit": "classify",
+          "args": {
+            "n": {
+              "lit": 7
+            }
+          },
+          "into": "y"
+        },
+        {
+          "id": "m13",
+          "k": "act",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "var": "y"
+            }
+          }
+        },
+        {
+          "id": "m14",
+          "k": "ret",
+          "value": {
+            "lit": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "fib",
+      "title": {
+        "en": "fibonacci (recursion)",
+        "zh": "斐波那契（递归）"
+      },
+      "params": [
+        {
+          "name": "n",
+          "ty": "Int"
+        }
+      ],
+      "result": "Int",
+      "body": [
+        {
+          "id": "f1",
+          "k": "if",
+          "cond": {
+            "op": "int/lt",
+            "args": [
+              {
+                "var": "n"
+              },
+              {
+                "lit": 2
+              }
+            ]
+          },
+          "then": [
+            {
+              "id": "f2",
+              "k": "ret",
+              "value": {
+                "var": "n"
+              }
+            }
+          ],
+          "else": [
+            {
+              "id": "f3",
+              "k": "call",
+              "unit": "fib",
+              "args": {
+                "n": {
+                  "op": "int/sub",
+                  "args": [
+                    {
+                      "var": "n"
+                    },
+                    {
+                      "lit": 1
+                    }
+                  ]
+                }
+              },
+              "into": "a"
+            },
+            {
+              "id": "f4",
+              "k": "call",
+              "unit": "fib",
+              "args": {
+                "n": {
+                  "op": "int/sub",
+                  "args": [
+                    {
+                      "var": "n"
+                    },
+                    {
+                      "lit": 2
+                    }
+                  ]
+                }
+              },
+              "into": "b"
+            },
+            {
+              "id": "f5",
+              "k": "ret",
+              "value": {
+                "op": "int/add",
+                "args": [
+                  {
+                    "var": "a"
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sumr",
+      "title": {
+        "en": "recursive sum",
+        "zh": "递归求和"
+      },
+      "params": [
+        {
+          "name": "n",
+          "ty": "Int"
+        }
+      ],
+      "result": "Int",
+      "body": [
+        {
+          "id": "s1",
+          "k": "if",
+          "cond": {
+            "op": "core/eq",
+            "args": [
+              {
+                "var": "n"
+              },
+              {
+                "lit": 0
+              }
+            ]
+          },
+          "then": [
+            {
+              "id": "s2",
+              "k": "ret",
+              "value": {
+                "lit": 0
+              }
+            }
+          ],
+          "else": [
+            {
+              "id": "s3",
+              "k": "call",
+              "unit": "sumr",
+              "args": {
+                "n": {
+                  "op": "int/sub",
+                  "args": [
+                    {
+                      "var": "n"
+                    },
+                    {
+                      "lit": 1
+                    }
+                  ]
+                }
+              },
+              "into": "r"
+            },
+            {
+              "id": "s4",
+              "k": "ret",
+              "value": {
+                "op": "int/add",
+                "args": [
+                  {
+                    "var": "n"
+                  },
+                  {
+                    "var": "r"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "classify",
+      "title": {
+        "en": "classify by case",
+        "zh": "按情况分类"
+      },
+      "params": [
+        {
+          "name": "n",
+          "ty": "Int"
+        }
+      ],
+      "result": "Text",
+      "body": [
+        {
+          "id": "c1",
+          "k": "case",
+          "on": {
+            "var": "n"
+          },
+          "arms": [
+            {
+              "when": 0,
+              "body": [
+                {
+                  "id": "c2",
+                  "k": "ret",
+                  "value": {
+                    "lit": "zero"
+                  }
+                }
+              ]
+            },
+            {
+              "when": 1,
+              "body": [
+                {
+                  "id": "c3",
+                  "k": "ret",
+                  "value": {
+                    "lit": "one"
+                  }
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "id": "c4",
+              "k": "ret",
+              "value": {
+                "lit": "many"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

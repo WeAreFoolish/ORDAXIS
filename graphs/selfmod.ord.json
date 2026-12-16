@@ -1,0 +1,520 @@
+{
+  "format": "ordaxis/graph@1",
+  "id": "selfmod",
+  "title": {
+    "en": "Live self-modification",
+    "zh": "实时自修改"
+  },
+  "entry": "main",
+  "units": [
+    {
+      "id": "main",
+      "title": {
+        "en": "rewrite yourself, then verify",
+        "zh": "改写自身，然后验证"
+      },
+      "params": [],
+      "result": "Unit",
+      "body": [
+        {
+          "k": "act",
+          "id": "s1",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "target before the patch:"
+            }
+          }
+        },
+        {
+          "k": "call",
+          "id": "s2",
+          "unit": "target",
+          "args": {},
+          "into": "before"
+        },
+        {
+          "k": "act",
+          "id": "s3",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "op": "text/of-int",
+              "args": [
+                {
+                  "var": "before"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "k": "act",
+          "id": "s4",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "lit": []
+            }
+          },
+          "into": "patch"
+        },
+        {
+          "k": "act",
+          "id": "s5",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "list/push",
+              "args": [
+                {
+                  "var": "patch"
+                },
+                {
+                  "lit": {
+                    "op": "set-op-at",
+                    "block": "target-1",
+                    "arg": "value",
+                    "path": [],
+                    "opName": "int/mul"
+                  }
+                }
+              ]
+            }
+          },
+          "into": "patch",
+          "note": {
+            "en": "the running graph writes its own definition",
+            "zh": "运行中的图改写自身定义"
+          }
+        },
+        {
+          "k": "act",
+          "id": "s6",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "list/push",
+              "args": [
+                {
+                  "var": "patch"
+                },
+                {
+                  "lit": {
+                    "op": "set-lit-at",
+                    "block": "target-1",
+                    "arg": "value",
+                    "path": [
+                      1
+                    ],
+                    "value": 3
+                  }
+                }
+              ]
+            }
+          },
+          "into": "patch",
+          "note": {
+            "en": "…and changes one of its operands",
+            "zh": "……并改变其中一个操作数"
+          }
+        },
+        {
+          "k": "act",
+          "id": "s7",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "text/concat",
+              "args": [
+                {
+                  "lit": "note-"
+                },
+                {
+                  "op": "text/of-int",
+                  "args": [
+                    {
+                      "op": "sys/revision",
+                      "args": []
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "into": "newId"
+        },
+        {
+          "k": "act",
+          "id": "s8",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "lit": {}
+            }
+          },
+          "into": "op2"
+        },
+        {
+          "k": "act",
+          "id": "s9",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "core/set-key",
+              "args": [
+                {
+                  "var": "op2"
+                },
+                {
+                  "lit": "op"
+                },
+                {
+                  "lit": "insert-after"
+                }
+              ]
+            }
+          },
+          "into": "op2"
+        },
+        {
+          "k": "act",
+          "id": "s10",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "core/set-key",
+              "args": [
+                {
+                  "var": "op2"
+                },
+                {
+                  "lit": "block"
+                },
+                {
+                  "lit": "target-1"
+                }
+              ]
+            }
+          },
+          "into": "op2"
+        },
+        {
+          "k": "act",
+          "id": "s11",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "core/set-key",
+              "args": [
+                {
+                  "var": "op2"
+                },
+                {
+                  "lit": "id"
+                },
+                {
+                  "var": "newId"
+                }
+              ]
+            }
+          },
+          "into": "op2"
+        },
+        {
+          "k": "act",
+          "id": "s12",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "core/set-key",
+              "args": [
+                {
+                  "var": "op2"
+                },
+                {
+                  "lit": "unit"
+                },
+                {
+                  "lit": "target"
+                }
+              ]
+            }
+          },
+          "into": "op2"
+        },
+        {
+          "k": "act",
+          "id": "s13",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "core/set-key",
+              "args": [
+                {
+                  "var": "op2"
+                },
+                {
+                  "lit": "opName"
+                },
+                {
+                  "lit": "sys/note"
+                }
+              ]
+            }
+          },
+          "into": "op2"
+        },
+        {
+          "k": "act",
+          "id": "s14",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "core/set-key",
+              "args": [
+                {
+                  "var": "op2"
+                },
+                {
+                  "lit": "into"
+                },
+                {
+                  "lit": null
+                }
+              ]
+            }
+          },
+          "into": "op2"
+        },
+        {
+          "k": "act",
+          "id": "s15",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "core/set-key",
+              "args": [
+                {
+                  "var": "op2"
+                },
+                {
+                  "lit": "args"
+                },
+                {
+                  "lit": {
+                    "text": {
+                      "lit": "patched by the running graph"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "into": "op2"
+        },
+        {
+          "k": "act",
+          "id": "s16",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "list/push",
+              "args": [
+                {
+                  "var": "patch"
+                },
+                {
+                  "var": "op2"
+                }
+              ]
+            }
+          },
+          "into": "patch",
+          "note": {
+            "en": "and adds a new icon to itself",
+            "zh": "并向自身添加一个新图标"
+          }
+        },
+        {
+          "k": "act",
+          "id": "s17",
+          "op": "sys/patch",
+          "args": {
+            "ops": {
+              "var": "patch"
+            }
+          },
+          "into": "rev",
+          "note": {
+            "en": "apply the patch to the live program",
+            "zh": "把补丁应用到实时程序"
+          }
+        },
+        {
+          "k": "act",
+          "id": "s18",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "op": "text/concat",
+              "args": [
+                {
+                  "lit": "patched at revision "
+                },
+                {
+                  "op": "text/of-int",
+                  "args": [
+                    {
+                      "var": "rev"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "k": "act",
+          "id": "s19",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "lit": "target after the patch:"
+            }
+          }
+        },
+        {
+          "k": "call",
+          "id": "s20",
+          "unit": "target",
+          "args": {},
+          "into": "after"
+        },
+        {
+          "k": "act",
+          "id": "s21",
+          "op": "core/print",
+          "args": {
+            "value": {
+              "op": "text/of-int",
+              "args": [
+                {
+                  "var": "after"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "k": "if",
+          "id": "s24",
+          "cond": {
+            "op": "core/eq",
+            "args": [
+              {
+                "var": "after"
+              },
+              {
+                "lit": 6
+              }
+            ]
+          },
+          "then": [
+            {
+              "k": "act",
+              "id": "s22",
+              "op": "core/print",
+              "args": {
+                "value": {
+                  "lit": "self-modification verified"
+                }
+              }
+            }
+          ],
+          "else": [
+            {
+              "k": "act",
+              "id": "s23",
+              "op": "core/print",
+              "args": {
+                "value": {
+                  "lit": "self-modification FAILED"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "act",
+          "id": "s25",
+          "op": "core/assert",
+          "args": {
+            "ok": {
+              "op": "core/eq",
+              "args": [
+                {
+                  "var": "after"
+                },
+                {
+                  "lit": 6
+                }
+              ]
+            },
+            "message": {
+              "lit": "the rewritten unit must return 6"
+            }
+          }
+        },
+        {
+          "k": "ret",
+          "id": "s26",
+          "value": {
+            "lit": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "target",
+      "title": {
+        "en": "the unit that will be rewritten",
+        "zh": "将被改写的过程"
+      },
+      "params": [],
+      "result": "Int",
+      "body": [
+        {
+          "k": "act",
+          "id": "target-1",
+          "op": "core/set",
+          "args": {
+            "value": {
+              "op": "int/add",
+              "args": [
+                {
+                  "lit": 2
+                },
+                {
+                  "lit": 1
+                }
+              ]
+            }
+          },
+          "into": "b",
+          "note": {
+            "en": "this icon is rewritten while the program runs",
+            "zh": "该图标会在程序运行期间被改写"
+          }
+        },
+        {
+          "k": "ret",
+          "id": "target-2",
+          "value": {
+            "var": "b"
+          }
+        }
+      ]
+    }
+  ]
+}
