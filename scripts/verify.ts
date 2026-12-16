@@ -85,6 +85,9 @@ async function main(): Promise<void> {
     gitState.status === 0 ? (gitState.out.trim() ? gitState.out.trim().split("\n").slice(0, 6).join(" · ") : "working tree clean") : gitState.out.slice(-200),
   );
 
+  const contracts = sh(process.execPath, ["scripts/check-contracts.ts"]);
+  add("contracts", "client/server payload interfaces match and cannot drift silently", contracts.status === 0 && contracts.out.includes("contracts clean"), contracts.status === 0 ? contracts.out.trim() : contracts.out.slice(-300));
+
   const tests = sh(process.execPath, ["--test", "tests/core.test.ts"]);
   const passMatch = /# pass (\d+)/.exec(tests.out) ?? /pass (\d+)/.exec(tests.out);
   add("tests", "the kernel test suite passes", tests.status === 0, tests.status === 0 ? `${passMatch?.[1] ?? "?"} tests` : tests.out.slice(-500));

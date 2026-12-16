@@ -163,7 +163,7 @@ async function route(api: Api, req: IncomingMessage, res: ServerResponse, client
     if (!contentTypeJson(req)) return sendJson(res, 415, { ok: false, error: { code: "E-CONTENT-TYPE", message: "Content-Type must be application/json" } });
     const body = await readJson(req);
     try {
-      await api.store.waitForLock();
+      await api.store.waitForLock(25_000, async (ms) => { await new Promise<void>((resolve) => { setTimeout(resolve, ms); }); });
     } catch {
       return sendJson(res, 429, { ok: false, error: { code: "E-BUSY", message: "store is busy: another process is writing" } });
     }
@@ -181,7 +181,7 @@ async function route(api: Api, req: IncomingMessage, res: ServerResponse, client
     if (!contentTypeJson(req)) return sendJson(res, 415, { ok: false, error: { code: "E-CONTENT-TYPE", message: "Content-Type must be application/json" } });
     const body = await readJson(req);
     try {
-      await api.store.waitForLock();
+      await api.store.waitForLock(25_000, async (ms) => { await new Promise<void>((resolve) => { setTimeout(resolve, ms); }); });
     } catch {
       return sendJson(res, 429, { ok: false, error: { code: "E-BUSY", message: "store is busy: another process is writing" } });
     }

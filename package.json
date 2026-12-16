@@ -18,7 +18,8 @@
     "doctor": "node --no-warnings src/main.ts doctor",
     "capture": "node --no-warnings scripts/capture.ts",
     "deb": "bash scripts/build-deb.sh",
-    "lint:docs": "node scripts/check-docs.ts"
+    "lint:docs": "node scripts/check-docs.ts",
+    "lint:contracts": "node scripts/check-contracts.ts"
   },
   "packageManager": "npm@11.21.3",
   "devDependencies": {

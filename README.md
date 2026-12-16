@@ -95,6 +95,7 @@ fault table live in [docs/SEMANTICS.md](docs/SEMANTICS.md), the architecture in
 npm test
 npm run lint:controlled
 npm run lint:docs
+npm run lint:contracts
 node --no-warnings src/main.ts self
 node scripts/verify.ts
 npm run ui:smoke          # when Chromium is installed

@@ -247,7 +247,10 @@ export class Store {
   }
 
   /** Async lock-wait used by the HTTP transport so SSE/health stay responsive while another process writes. */
-  async waitForLock(timeoutMs = 25_000): Promise<void> {
+  async waitForLock(
+    timeoutMs = 25_000,
+    pause: (ms: number) => Promise<void> = async () => { await new Promise<void>((resolve) => { setImmediate(() => resolve()); }); },
+  ): Promise<void> {
     const lockPath = path.join(this.dir, ".lock");
     const ownerFile = path.join(lockPath, "owner.json");
     const started = Date.now();
@@ -284,7 +287,7 @@ export class Store {
         continue;
       }
       if (Date.now() - started > timeoutMs) throw new Error("store is busy: could not acquire lock");
-      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+      await pause(10);
     }
   }
 

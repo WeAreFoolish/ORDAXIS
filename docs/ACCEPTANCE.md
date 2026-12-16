@@ -53,7 +53,8 @@ in [CHANGELOG.md](../CHANGELOG.md).
 * `verify.ts` compares a fresh reproducible `.deb` build against committed
   `release.json`/`dist`, fails if they diverge, and fails if the git worktree is
   dirty; `lint:docs` checks referenced files, privacy claims -> real API methods,
-  CI platform/toolchain and lockfile consistency.
+  CI platform/toolchain and lockfile consistency; `lint:contracts` compares the
+  duplicated client/server payload interface fields field-by-field.
 * Server-assigned revision authors: HTTP edits are `human`, MCP edits are
   `agent`; data directories are 0700 and files 0600; CSP/frame headers and SSE
   heartbeat/backpressure are enabled.

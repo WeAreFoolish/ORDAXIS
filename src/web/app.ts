@@ -71,6 +71,7 @@ interface LaidOut {
   nodes: LayoutNode[];
   edges: LayoutEdge[];
   lanes: number;
+  warnings: string[];
   stats: { icons: number; edges: number; branches: number; loops: number; calls: number; nodes: number; backEdges: number; joins: number };
 }
 
@@ -94,6 +95,7 @@ interface OverviewUnit {
   entry: boolean;
   component?: string;
   componentTitle?: I18n;
+  missing?: boolean;
 }
 
 interface Overview {

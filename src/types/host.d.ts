@@ -41,6 +41,7 @@ interface ConsoleLike {
 declare const console: ConsoleLike;
 
 declare function setTimeout(fn: () => void, ms: number): unknown;
+declare function setImmediate(fn: () => void): unknown;
 declare function clearTimeout(id: unknown): void;
 declare function setInterval(fn: () => void, ms: number): unknown;
 declare function clearInterval(id: unknown): void;
