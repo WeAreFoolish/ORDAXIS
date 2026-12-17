@@ -240,8 +240,8 @@ if (isJj) {
   if (jj.status !== 0) fail("jj status is unavailable; a jj checkout is required for release checks");
   else if (jj.stdout.trim()) fail(`working tree is dirty: ${jj.stdout.trim().split("\n").slice(0, 6).join(" · ")}`);
 } else {
-  const git = spawnSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" });
-  if (git.status !== 0) fail("git status is unavailable; a jj or git checkout is required for release checks");
+  const git = spawnSync("git", ["-c", "safe.directory=*", "status", "--porcelain"], { cwd: ROOT, encoding: "utf8" });
+  if (git.status !== 0) fail(`git status is unavailable (${String(git.status)}): ${(git.stderr ?? "").trim().slice(0, 200)}`);
   else if (git.stdout.trim()) fail(`working tree is dirty: ${git.stdout.trim().split("\n").slice(0, 6).join(" · ")}`);
 }
 

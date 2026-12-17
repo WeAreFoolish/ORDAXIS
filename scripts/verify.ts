@@ -78,7 +78,7 @@ async function main(): Promise<void> {
   add("docs-consistency", "documentation claims, install policy, theme hooks, privacy mappings, governance files and client/server contracts are consistent", docsCheck.status === 0 && docsCheck.out.includes("docs consistency clean") && docsCheck.out.includes("contracts clean"), docsCheck.status === 0 ? docsCheck.out.trim() : docsCheck.out.slice(-400));
 
   const isJj = fs.existsSync(path.join(ROOT, ".jj"));
-  const vcsState = isJj ? sh("jj", ["diff", "--summary"]) : sh("git", ["status", "--porcelain"]);
+  const vcsState = isJj ? sh("jj", ["diff", "--summary"]) : sh("git", ["-c", "safe.directory=*", "status", "--porcelain"]);
   add(
     "vcs-clean",
     "the release tree is clean in jj (or git in a CI checkout)",
