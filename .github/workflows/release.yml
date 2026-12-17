@@ -11,7 +11,7 @@ jobs:
       - name: Install Debian build packages
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git binutils file
+          apt-get install -y --no-install-recommends ca-certificates curl git binutils file libatomic1 libstdc++6 libgcc-s1
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
