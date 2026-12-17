@@ -6,6 +6,7 @@
 // no edge table, no local type checker, no second program representation.
 
 type Lang = "en" | "zh";
+type Theme = "minimal" | "dark" | "system" | "contrast";
 
 interface I18n {
   en: string;
@@ -237,6 +238,7 @@ interface Session {
   note: string;
   selected: string | null;
   gentle?: boolean;
+  theme: Theme;
   updated: string;
   lastRun: { program: string; unit: string; args: unknown[]; step: number; status: string; hash: string; replayable?: boolean } | null;
 }
@@ -292,6 +294,7 @@ const S = {
   recents: [] as string[],
   largeText: false,
   calm: false,
+  theme: "minimal" as Theme,
   session: null as Session | null,
   pan: { x: 0, y: 0 },
   zoom: 1,
@@ -443,6 +446,7 @@ async function boot(): Promise<void> {
     const [session, info] = await Promise.all([call<Session>("session.get"), call<Record<string, unknown>>("system.info")]);
     S.session = session;
     S.info = info;
+    applyTheme(session.theme ?? "minimal");
     if (session.updated) S.calm = session.gentle === true;
     document.body.classList.toggle("gentle", S.calm);
     const browserLang: Lang = (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en";
@@ -496,6 +500,25 @@ async function boot(): Promise<void> {
   }
 }
 
+function applyTheme(theme: Theme): void {
+  const valid: Theme[] = ["minimal", "dark", "system", "contrast"];
+  S.theme = valid.includes(theme) ? theme : "minimal";
+  document.documentElement.dataset.theme = S.theme;
+  const sel = document.querySelector<HTMLSelectElement>("#theme");
+  if (sel) sel.value = S.theme;
+}
+
+async function setTheme(theme: Theme): Promise<void> {
+  applyTheme(theme);
+  if (S.session) S.session.theme = S.theme;
+  try {
+    const s = await call<Session>("session.put", { theme: S.theme });
+    S.session = s;
+  } catch (e) {
+    toast(e instanceof ApiErr ? (S.lang === "zh" ? e.zh : e.message) : (e as Error).message, true);
+  }
+}
+
 async function loadLang(lang: Lang): Promise<void> {
   const res = await fetch("/i18n/" + lang + ".json");
   S.dict = (await res.json()) as Record<string, string>;
@@ -503,6 +526,19 @@ async function loadLang(lang: Lang): Promise<void> {
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
   document.body.dataset.lang = lang;
   qs<HTMLSelectElement>("#lang").value = lang;
+  const themeLabel = document.querySelector<HTMLElement>("#themeLabel");
+  if (themeLabel) themeLabel.textContent = t("theme");
+  const themeSel = document.querySelector<HTMLSelectElement>("#theme");
+  if (themeSel) {
+    const labels: Record<Theme, string> = {
+      minimal: t("themeMinimal"),
+      dark: t("themeDark"),
+      system: t("themeSystem"),
+      contrast: t("themeContrast"),
+    };
+    for (const opt of Array.from(themeSel.options)) opt.textContent = labels[opt.value as Theme] ?? opt.textContent;
+    themeSel.value = S.theme;
+  }
 }
 
 async function loadRegistry(): Promise<void> {
@@ -633,6 +669,8 @@ function renderChrome(): void {
     b.classList.toggle("on", Number(b.dataset.depth) === S.depth);
   }
   qs<HTMLSelectElement>("#lang").value = S.lang;
+  const themeSel = document.querySelector<HTMLSelectElement>("#theme");
+  if (themeSel) themeSel.value = S.theme;
   const fbtn = document.querySelector<HTMLButtonElement>("#fontToggle");
   if (fbtn) fbtn.classList.toggle("on", S.largeText);
   const cbtn = document.querySelector<HTMLButtonElement>("#calmToggle");
@@ -2561,6 +2599,7 @@ function saveSession(): void {
     note: qs<HTMLTextAreaElement>("#pauseNote").value,
     selected: S.selected,
     gentle: S.calm,
+    theme: S.theme,
     lastRun: S.run
       ? { program: S.programId, unit: S.run.unit, args: S.runArgs, step: S.run.steps, status: S.run.status, hash: S.run.hash, replayable: S.view?.replayable ?? false }
       : S.session.lastRun,
@@ -3229,7 +3268,7 @@ function showHelp(): void {
   body.replaceChildren();
   body.append(h("h2", "", t("helpTitle")));
   const ul = h("ul");
-  for (const k of ["helpKeys", "helpDepth", "helpCalm", "helpInvariant", "helpLessons", "helpMCP"]) ul.append(h("li", "", t(k)));
+  for (const k of ["helpKeys", "helpDepth", "helpCalm", "helpTheme", "helpInvariant", "helpLessons", "helpMCP"]) ul.append(h("li", "", t(k)));
   body.append(ul);
   const p = h("p", "hint", t("whatText"));
   body.append(p);
@@ -3276,6 +3315,10 @@ function wire(): void {
     renderChrome();
   });
   qs<HTMLSelectElement>("#lang").addEventListener("change", () => void setLang(qs<HTMLSelectElement>("#lang").value === "zh" ? "zh" : "en"));
+  qs<HTMLSelectElement>("#theme").addEventListener("change", () => {
+    const value = qs<HTMLSelectElement>("#theme").value as Theme;
+    void setTheme(value);
+  });
   for (const b of document.querySelectorAll<HTMLButtonElement>("#depth button")) {
     b.addEventListener("click", () => void setDepth(Number(b.dataset.depth ?? 1)));
   }
@@ -3330,6 +3373,11 @@ function wire(): void {
     else if (k === "g") qs<HTMLButtonElement>("#focus").click();
     else if (k === "c") qs<HTMLButtonElement>("#calmToggle").click();
     else if (k === "l") void setLang(S.lang === "en" ? "zh" : "en");
+    else if (k === "t") {
+      const order: Theme[] = ["minimal", "dark", "system", "contrast"];
+      const next = order[(order.indexOf(S.theme) + 1) % order.length] as Theme;
+      void setTheme(next);
+    }
     else if (ev.key === "?") showHelp();
     else if (/^[0-3]$/.test(ev.key)) void setDepth(Number(ev.key));
     else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {

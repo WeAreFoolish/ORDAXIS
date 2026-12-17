@@ -54,7 +54,7 @@ machine does not read the drawing, and MCP does not translate to a text language
 | `src/kernel/api.ts` | the single dispatcher (30 methods) |
 | `src/transports/http.ts` | workspace, `/api/call`, `/mcp`, SSE, static assets |
 | `src/transports/mcp.ts` | MCP JSON-RPC (tools/resources) over stdio and HTTP |
-| `src/main.ts` | CLI (`serve`, `mcp`, `run`, `validate`, `view`, `layout`, `patch`, `self`, `doctor`, `registry`) |
+| `src/main.ts` | CLI (`launch`, `serve`, `mcp`, `run`, `validate`, `view`, `layout`, `patch`, `self`, `doctor`, `registry`, delete/export/import) |
 | `src/web/app.ts` | the workspace client (served with types stripped) |
 | `public/` | HTML shell and CSS |
 | `src/i18n/{en,zh}.json` | every interface string, exactly two languages |
@@ -112,7 +112,7 @@ detail levels of the selected unit.
 ## Store
 
 ```
-$ORDAXIS_DATA (default ~/.local/share/ordaxis)
+$ORDAXIS_DATA (default ~/.local/share/ordaxis; precompiled binary runtime cache: ~/.cache/ordaxis/<version>-<build>)
   programs/<id>/head.json          current program
   programs/<id>/rev/000N.json      every revision, append-only
   programs/<id>/log.jsonl          {rev, hash, time, author, note, summary}
@@ -228,8 +228,14 @@ run, stepped and inspected like any other program.
 * MCP stdio uses newline-delimited JSON-RPC 2.0; `/mcp` accepts one message or a
   batch. Errors carry a code and a bilingual message; tool failures use
   `isError` so an agent can distinguish a rejected edit from a transport error.
-* The workspace is Debian-only by policy. `install.sh` checks `/etc/os-release`;
-  no compatibility shims for other systems are shipped.
+* The workspace is Debian-only by policy. User installation supports only the
+  curl installer and the precompiled Debian x86_64 binary (`scripts/build-release.sh`
+  builds a Node 26 SEA; `install.sh` verifies `SHA256SUMS`, checks
+  `/etc/os-release` and creates the desktop entry). No package-manager or
+  source-checkout install path is shipped.
+* Themes are CSS variables using `color-scheme` + `light-dark()` (Minimal,
+  Dark geek, Follow system, High contrast), persisted in the session; switching
+  never touches a program revision.
 
 ## Limits (deliberate)
 

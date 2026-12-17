@@ -30,38 +30,24 @@ whole terminal does not delete your work.
 
 # Part 0 · Start here (3 minutes)
 
-You need a browser and a Terminal window. On Debian, open **Activities**, type
-`Terminal`, and press Enter.
+**Complete beginner?** The most concrete, zero-coding walkthrough is
+[docs/ONBOARDING.md](docs/ONBOARDING.md). This manual is the full reference.
 
-If you installed ORDAXIS with `install.sh` or the `.deb` package, the easiest
-start is to double-click the **ORDAXIS** icon in your applications menu (or run
-`ordaxis-launcher`). It starts the engine in the background and opens your
-browser; no Terminal window is needed. You do not need to change to any folder.
+ORDAXIS installs in only two supported ways: the curl script or the
+precompiled Debian x86_64 binary (see [README.md](README.md)). Both need no
+Node.js and no build step.
 
-If you are working from a source checkout without installing, open a Terminal in
-the project folder and run `./bin/ordaxis-launcher` or `./bin/ordaxis serve`.
+### Step 1 — Launch the workspace
 
-### Step 1 — Go to the project folder (source checkout only)
-
-If you installed ORDAXIS, skip this step. Otherwise, use your file manager to
-open a Terminal in the ORDAXIS folder (the one that contains `bin/` and
-`MANUAL.md`). The prompt is the line that ends with `$`.
-
-### Step 2 — Start the workspace
-
-Installed:
+After installing, double-click the **ORDAXIS** icon in your applications menu,
+or run:
 
 ```bash
-ordaxis serve
+~/.local/bin/ordaxis launch
 ```
 
-From a source checkout:
-
-```bash
-./bin/ordaxis serve
-```
-
-Leave this Terminal window open. It is the engine. You should see:
+`launch` starts the local engine and opens your browser automatically. If you
+downloaded the binary directly, run `./ordaxis-linux-x64 launch`. You should see:
 
 ```
 ORDAXIS 5.4.2 ready
@@ -69,19 +55,9 @@ ORDAXIS 5.4.2 ready
   ...
 ```
 
-### Step 3 — Open the workspace
+If your browser did not open, paste that address into the browser.
 
-In your browser, open:
-
-```
-http://127.0.0.1:7787
-```
-
-You should see a calm, paper-coloured page: a list of programs on the left, a
-drawing in the middle, an empty inspector on the right, and a blue **Next step**
-button at the bottom.
-
-### Step 4 — Take one step
+### Step 2 — Take one step
 
 Click **Next step** once.
 
@@ -89,15 +65,14 @@ Click **Next step** once.
 your chosen depth (L1 by default); press **L3** when you want the warm running
 outline and live values.*
 
-### Step 5 — Stop if you like
+### Step 3 — Stop if you like
 
-You are done with the first session. You may close the browser tab. To stop the
-engine, click the Terminal and press **Ctrl+C**, or simply leave it running.
+You are done with the first session. Close the browser tab. To stop the engine,
+click the Terminal where `launch` is running and press **Ctrl+C**, or simply
+leave it running.
 
 > **Stop here.** You have seen ORDAXIS run a program. That is the core of the whole
 > system.
-
----
 
 # Part 1 · What ORDAXIS is (plain language)
 
@@ -323,6 +298,20 @@ step; pure programs can replay, while programs with external effects or live
 self-modification are never replayed silently. Time spent away from the
 workspace is never charged to a paused run's budget.
 
+### Themes
+
+Choose a theme in the header **Theme** selector, or press `T` to cycle:
+
+* **Minimal** (default) — warm paper, quiet accents, lowest visual load.
+* **Dark geek** — deep slate workspace, cyan accents, monospace details, dark
+  native controls and scrollbars.
+* **Follow system** — automatically matches your desktop light/dark preference.
+* **High contrast** — white/black/blue with thicker graph strokes.
+
+The theme is saved with your session. Switching themes never changes a program
+or its hash. Native controls and scrollbars follow the theme via
+`color-scheme`; graph and canvas colors follow `light-dark()` palette tokens.
+
 ### Refactoring and finding things
 
 When no icon is selected, the Inspector offers one-click actions:
@@ -358,7 +347,7 @@ Find the symptom; do only the small action beside it.
 
 | What you see | What to do |
 | - | - |
-| `command not found` | If you installed ORDAXIS, use `ordaxis serve`; otherwise open a Terminal in the folder that contains `bin/ordaxis` and use `./bin/ordaxis serve`. |
+| `command not found` | Use the full path `~/.local/bin/ordaxis launch`, or add `~/.local/bin` to your PATH. For a directly downloaded binary use `./ordaxis-linux-x64 launch`. |
 | `EADDRINUSE` or “address already in use” | The app is already running. Open `http://127.0.0.1:7787`. Or stop the old Terminal with **Ctrl+C** and restart. |
 | The browser page is blank | Wait three seconds and reload. Check that the Terminal still shows “ready”. |
 | I closed the Terminal | Start the workspace again. The programs and notes are on disk. |
@@ -424,26 +413,25 @@ You do not need a long stretch of concentration. These plans are enough.
 
 # Part 10 · Command card
 
-Run the installed command (`ordaxis`) or `ordaxis-launcher` anywhere.
-From a source checkout, run `./bin/ordaxis` and `./bin/ordaxis-launcher` inside
-the project folder.
+Installed curl/binary command: `~/.local/bin/ordaxis` (or `./ordaxis-linux-x64`
+if downloaded directly).
 
 | Command | What it does |
 | - | - |
-| `ordaxis-launcher` | Double-click/desktop entry: start workspace and open browser |
-| `./bin/ordaxis serve` | Start the workspace at `http://127.0.0.1:7787` |
-| `ordaxis serve` | Installed name for the workspace |
-| `./scripts/build-deb.sh` | Build `dist/ordaxis_5.4.2_all.deb` |
+| `ordaxis launch` | Start workspace and open browser (desktop icon does this) |
+| `ordaxis serve` | Start workspace at `http://127.0.0.1:7787` without opening a browser |
 | `ordaxis export FILE.ordpkg` | Export all programs with revisions |
 | `ordaxis import FILE.ordpkg` | Import a project package (`--conflict skip\|rename\|replace`) |
 | `ordaxis optimize ID` | Show traceable constant-folding optimization; add `--apply` to save a revision |
 | `ordaxis search TEXT` | Search across all programs |
 | `ordaxis delete ID --yes [--trash]` | Delete one program (optional recoverable copy) |
-| `sudo ./uninstall.sh` | Remove the runtime; user data is retained |
 | `ordaxis refactor KIND FROM TO --apply` | Preview/apply project-wide `rename-unit` or `rename-var-all` |
 | `ordaxis diff ID --from N --to M` | Structural diff and call-site impact |
 | `ordaxis rename ID --new-id NEW` | Rename a program while preserving history |
-| `ordaxis update --check` | Check release version; `--apply FILE.deb` verifies SHA-256 and installs |
+| `ordaxis doctor` | Check Debian/runtime environment and warn about old installs |
+
+Uninstall the runtime (projects/notes are kept):
+`curl -fsSL https://github.com/WeAreFoolish/ORDAXIS/raw/main/install.sh | bash -s -- --uninstall`.
 
 **Keyboard in the workspace**
 
@@ -454,7 +442,9 @@ the project folder.
 | `R` | Reset |
 | `0`–`3` | Observation depth |
 | `G` | Focus mode |
+| `C` | Calm mode |
 | `L` | Switch language |
+| `T` | Cycle themes |
 | `?` | Help |
 | `Esc` | Close help / clear selection |
 | `↑` `↓` | Move the selection between shapes |
@@ -470,7 +460,7 @@ closed at any time.
 * **Programs and revisions:** `~/.local/share/ordaxis` (or the folder set by
   `ORDAXIS_DATA`). Do not edit these by hand.
 * **This manual:** `MANUAL.md` (and `MANUAL.zh.md` for Chinese).
-* **How the system works:** `docs/` (you do not need it to use the app).
+* **Beginner tutorial:** `docs/ONBOARDING.md`; **how the system works:** `docs/` (optional).
 
 Everything above is local.
 

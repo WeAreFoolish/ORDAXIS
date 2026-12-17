@@ -10,7 +10,7 @@ import { type I18n, type Lang, type Program, exprText, isLang, idOk, programHash
 import { checkProgram, explain, diagnosticsIn, type CheckResult } from "./validate.ts";
 import { layout, overview, type LayoutResult } from "./layout.ts";
 import { allOps, describeOp, type OpDef } from "./ops.ts";
-import { API_METHODS, METHOD_NAMES } from "./rules.ts";
+import { API_METHODS, METHOD_NAMES, isTheme } from "./rules.ts";
 import { Store, type GraphRecord, type SessionState } from "./store.ts";
 import { Run, DEFAULT_MAX_STEPS, type RunState, type RuntimeHost } from "./machine.ts";
 import { applyOps, type PatchOp, type PatchDiff } from "./patch.ts";
@@ -991,6 +991,10 @@ export class Api {
     if (typeof p.note === "string") patch.note = p.note;
     if (typeof p.selected === "string" || p.selected === null) patch.selected = p.selected;
     if (typeof p.gentle === "boolean") patch.gentle = p.gentle;
+    if (typeof p.theme === "string") {
+      if (!isTheme(p.theme)) throw new ApiError("E-PARAM", "theme must be minimal, dark, system or contrast", "主题必须是 minimal、dark、system 或 contrast");
+      patch.theme = p.theme;
+    }
     if (p.lastRun === null) patch.lastRun = null;
     else if (p.lastRun && typeof p.lastRun === "object" && !Array.isArray(p.lastRun)) {
       const r = p.lastRun as Record<string, unknown>;

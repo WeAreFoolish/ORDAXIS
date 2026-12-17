@@ -33,9 +33,12 @@ metadata and quarantine/staging scratch.
   files under `host/*.json` are workspace-level persisted state and are removed
   only when you delete the data directory or remove those files yourself.
 * To delete everything, stop ORDAXIS and remove your data directory
-  (`rm -rf ~/.local/share/ordaxis` or `$ORDAXIS_DATA`), or uninstall the runtime
-  with `sudo ./uninstall.sh` (installed copy: `sudo bash
-  /usr/local/lib/ordaxis/uninstall.sh`), which retains user data.
+  (`rm -rf ~/.local/share/ordaxis` or `$ORDAXIS_DATA`). To uninstall the runtime
+  while keeping your data, run the curl installer with `--uninstall`:
+  `curl -fsSL https://github.com/WeAreFoolish/ORDAXIS/raw/main/install.sh | bash -s -- --uninstall`
+  (placeholder repository URL until published). The precompiled binary caches
+  its runtime files under `~/.cache/ordaxis/<version>-<build>/`; remove that
+  cache directory to reclaim space or after upgrading.
 * For any user study, obtain informed consent, minimize data collection, keep
   notes/recordings separate from project data when possible, and let
   participants withdraw and request deletion.

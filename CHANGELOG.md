@@ -1,6 +1,18 @@
 # Changelog
 
 ## 5.4.2 — 2026
+- Round 5 UI/UX + housekeeping: switchable themes (Minimal default, Dark geek
+  dark-mode aesthetic, Follow system, High contrast) persisted in session and
+  built with CSS `color-scheme`/`light-dark()` (MDN references for `color-scheme`,
+  `light-dark()` and `prefers-color-scheme`; verified live in Chromium 156 via
+  CDP media emulation and UI smoke); two-method installation only (curl installer
+  with SHA-256 verification + Node 26 SEA precompiled binary built by
+  `scripts/build-release.sh`, placeholder repo URL
+  `https://github.com/WeAreFoolish/ORDAXIS`); dedicated zero-coding
+  `docs/ONBOARDING.md`; removed Makefile, uninstall script, `.deb`/build-deb,
+  packaging/bin launchers, capture/duplicate browser/contract scripts and
+  duplicate docs (PROJECTS, USABILITY_STUDY, CONTROLLED_TS, CODE_OF_CONDUCT,
+  `.node-version`), consolidating them into CONTRIBUTING/VISION/ARCHITECTURE.
 
 - Baseline integrated with `ORDAXIS_PRODUCT_SPEC_V5.4.2_EN.txt`.
 - Active-time execution budget excludes idle time between user actions.

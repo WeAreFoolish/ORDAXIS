@@ -13,6 +13,7 @@ import { type Program, type I18n, asProgram, cloneProgram, newProgram, programHa
 import { checkProgram, type CheckResult } from "./validate.ts";
 import { applyOps, type PatchOp, type PatchDiff } from "./patch.ts";
 import { VERSION } from "./version.ts";
+import { isTheme, type Theme } from "./rules.ts";
 
 export interface RevisionRecord {
   rev: number;
@@ -93,6 +94,7 @@ export interface SessionState {
   note: string;
   selected: string | null;
   gentle: boolean;
+  theme: Theme;
   updated: string;
   lastRun: { program: string; unit: string; args: unknown[]; step: number; status: string; hash: string; replayable?: boolean } | null;
 }
@@ -105,6 +107,7 @@ const DEFAULT_SESSION: SessionState = {
   note: "",
   selected: null,
   gentle: false,
+  theme: "minimal",
   updated: "",
   lastRun: null,
 };
@@ -1000,6 +1003,7 @@ export class Store {
     if (typeof r.note === "string") out.note = r.note;
     if (typeof r.selected === "string" || r.selected === null) out.selected = r.selected;
     if (typeof r.gentle === "boolean") out.gentle = r.gentle;
+    out.theme = isTheme(r.theme) ? r.theme : "minimal";
     if (typeof r.updated === "string") out.updated = r.updated;
     out.lastRun = sanitizeLastRun(r.lastRun);
     return out;
@@ -1015,6 +1019,7 @@ export class Store {
     if (!isLangValue(next.lang)) next.lang = "en";
     if (!Number.isInteger(next.depth) || next.depth < 0 || next.depth > 3) next.depth = 1;
     if (typeof next.gentle !== "boolean") next.gentle = false;
+    if (!isTheme(next.theme)) next.theme = "minimal";
     if (next.program !== null && (typeof next.program !== "string" || !/^[a-z][a-z0-9-]*$/i.test(next.program) || isReservedProgramId(next.program))) next.program = null;
     if (next.unit !== null && typeof next.unit !== "string") next.unit = null;
     if (next.selected !== null && typeof next.selected !== "string") next.selected = null;

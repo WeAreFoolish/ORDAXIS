@@ -11,7 +11,7 @@
   "focusExit": "Exit focus",
   "help": "Help",
   "helpTitle": "How this works",
-  "helpKeys": "Shortcuts: N next step · F finish · R reset · 0–3 observation depth · G focus · C calm · L language · ? help · Esc close.",
+  "helpKeys": "Shortcuts: N next step · F finish · R reset · 0–3 observation depth · G focus · C calm · L language · T theme · ? help · Esc close.",
   "helpDepth": "Observation depth changes how much of the same graph is labelled. L0 is the call graph of units, L1 the DRAKON silhouette, L2 adds types and arguments, L3 follows the running icon. Depth never changes the program.",
   "helpInvariant": "A revision has one identity: the SHA-256 of its canonical graph. The drawing, the checker, the human workspace and the agent's MCP calls all resolve to that one object.",
   "helpLessons": "Exercises are graphs with one unfilled icon. Choose an operator from the allowed list, run the checks, and the result is graded by executing the graph.",
@@ -235,5 +235,11 @@
   "deleteTrash": "Keep a recoverable copy in trash/",
   "deleteProgramConfirm": "Delete program",
   "deleteDone": "Deleted {id}",
-  "deletedElsewhere": "This program was deleted in another view"
+  "deletedElsewhere": "This program was deleted in another view",
+  "theme": "Theme",
+  "themeMinimal": "Minimal",
+  "themeDark": "Dark geek",
+  "themeSystem": "Follow system",
+  "themeContrast": "High contrast",
+  "helpTheme": "Theme switches between Minimal (default warm paper), Dark geek (sleek dark workspace with cyan accents), Follow system (matches your desktop light/dark preference), and High contrast. Press T to cycle themes; the choice is saved with your session."
 }

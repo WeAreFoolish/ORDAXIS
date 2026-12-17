@@ -1,117 +1,98 @@
 # ORDAXIS V5.4.2
 
-ORDAXIS is a graph-native visual programming language and runtime. It is a
-general-purpose programming system: algorithms are DRAKON silhouettes,
-the machine executes the graph directly, and the system describes, checks and
-optimizes itself with the same graphs. It is built as a social-good initiative
-and as a tailor-made environment for people with bipolar disorder who want to
-learn to program without fighting verbose documentation, deeply nested text
-code, or a fragmented toolchain.
+ORDAXIS is a graph-native visual programming system: algorithms are drawn as
+DRAKON silhouettes, executed directly by one explicit machine, checked by an
+exact unification checker, and described by a live self-model graph. It is a
+social-good project with a calm, interruption-friendly path for people with
+bipolar disorder and for anyone who wants to learn programming without fighting
+a fragmented toolchain.
 
-## Requirements
+New to programming? Start with the zero-coding step-by-step guide:
+[**docs/ONBOARDING.md**](docs/ONBOARDING.md). It walks through installation,
+your first click, your first program, switching themes, and pausing safely.
 
-Debian GNU/Linux and **Node.js 26+** (`.nvmrc` pins 26.15.0). Debian's default
-archive may still ship an older Node.js; install Node 26 first via nvm/NodeSource/backport
-and put it on `PATH` (the installer and `ordaxis doctor` check this). No runtime
-npm dependencies; TypeScript is a pinned development toolchain only.
+## Installation (two supported methods only)
 
-## Start in three minutes (Debian GNU/Linux)
+ORDAXIS ships as a single precompiled Debian GNU/Linux x86_64 binary; no Node.js
+installation or build step is needed for the binary or the curl installer.
 
-From a checkout:
-
-```bash
-./bin/ordaxis-launcher        # starts the workspace and opens the browser
-# or: ./bin/ordaxis serve
-```
-
-Install system-wide (honors `PREFIX` and `DESTDIR`):
+### 1. Curl installer
 
 ```bash
-./install.sh                  # PREFIX=/usr/local by default; checks Node 26 + Debian
-make install
-./scripts/build-deb.sh        # builds dist/ordaxis_<version>_all.deb
-sudo ./uninstall.sh           # removes the runtime, keeps your data
+curl -fsSL https://github.com/WeAreFoolish/ORDAXIS/raw/main/install.sh | bash
 ```
 
-The `.deb` declares a plain `nodejs` dependency because stock Debian may ship
-Node < 26. Install Node 26 first (nvm, NodeSource or backport, then put it on
-`PATH`) before using the package; `ordaxis doctor`, the package postinst warning
-and `install.sh` check the version explicitly. On Debian sid/forky, CI runs the
-full verify inside a Debian container with Node 26 installed. If an older
-ORDAXIS runtime (for example V5.3 under `/usr/local`) is still present,
-`ordaxis doctor` warns about it; run `sudo ./install.sh` to replace it or
-`sudo ./uninstall.sh` to remove it (your data is preserved).
-
-Then open `http://127.0.0.1:7787`. The launcher needs no Terminal window; the
-workspace opens at L1 (silhouette) and remembers where you stopped.
-
-## Calm, bipolar-friendly workspace
-
-* **One thing at a time:** L1 is the default; **Next step** advances one icon.
-  **Calm mode** (`Calm` in the header) hides hashes, technical tags, advanced
-  rule panels, optimizer proof details and non-essential metadata.
-* **Stop and return:** notes, selected icon, unit, language, depth, last run and
-  step are saved as you work; reopening shows a resume card with your note and a
-  single **Continue** action.
-* **No punishment:** revisions are permanent and reversible (**Undo** / history),
-  exercises can be retried unlimited times, and there are no streaks or timers.
-* **Plain language first:** every diagnostic has a friendly explanation, while
-  the formal rule, type and signature stay under **Details** (or hidden in Calm
-  mode). The visual Inspector exposes **Simplify constants** as one action with
-  the proof/law trail available under Details and ordinary Undo.
-* **Refactoring without a terminal:** rename programs, units and variables,
-  duplicate/move icons, search the whole project, compare revisions and resync
-  embedded components from the workspace; the same operations are in the
-  dispatcher, MCP and CLI.
-* **Focus and readability:** Focus mode removes side panels; **Aa** enlarges
-  text; Chinese/English switch at any time.
-* **One toolchain:** native Node 26 TypeScript, no build step, no runtime
-  dependencies, one command and a desktop launcher.
-
-Details and a full gentle walkthrough are in [MANUAL.md](MANUAL.md) and
-[MANUAL.zh.md](MANUAL.zh.md). The design rationale and scenario study are in
-[docs/USABILITY_STUDY.md](docs/USABILITY_STUDY.md).
-
-## For developers and agents
-
-* `ordaxis serve` — workspace, JSON API at `/api/call`, MCP HTTP at `/mcp`
-* `ordaxis mcp` — MCP over stdio (same dispatcher as the workspace)
-* `ordaxis validate <id>|--all`, `view`, `layout`, `patch`, `optimize`
-* `ordaxis search`, `refactor`, `diff`, `rename`, `delete` — project-wide refactoring and program deletion (`delete <id> --yes [--trash]`)
-* `ordaxis self` — live conformance checks
-* `ordaxis doctor` — Debian/environment check, including legacy-install warnings
-* `ordaxis export/import` — portable `.ordpkg` projects with full history
-* `ordaxis update --check|--apply` — verified Debian package updates
-
-Numbers and identities are derived from `package.json`; the formal semantics and
-fault table live in [docs/SEMANTICS.md](docs/SEMANTICS.md), the architecture in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the agent interface in
-[docs/MCP.md](docs/MCP.md), and the traceability matrix in
-[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
-
-## Verify
+The script checks Debian x86_64, downloads the precompiled binary and
+`SHA256SUMS` from the GitHub releases page, verifies the checksum, installs
+`~/.local/bin/ordaxis`, and adds an **ORDAXIS** applications-menu entry.
+Uninstall with:
 
 ```bash
-npm test
-npm run lint:controlled
-npm run lint:docs
-npm run lint:contracts
-node --no-warnings src/main.ts self
-node scripts/verify.ts
-npm run ui:smoke          # when Chromium is installed
+curl -fsSL https://github.com/WeAreFoolish/ORDAXIS/raw/main/install.sh | bash -s -- --uninstall
 ```
 
-## Vision, scope and current limits (V5.4.2)
+### 2. Precompiled binary
 
-ORDAXIS aims at immediate “idea = algorithm” visual programming and rapid
-large-scale graph refactoring, with a social-good mission for people with
-bipolar disorder. The canonical, non-duplicated statement of verified scope,
-limits and unverified claims is [docs/VISION.md](docs/VISION.md). Historical
-remediation notes live in [CHANGELOG.md](CHANGELOG.md), not acceptance docs.
-Privacy/data handling is documented in [docs/PRIVACY.md](docs/PRIVACY.md).
+Download and run the binary directly:
 
-With Node.js 26 on PATH, opening a checkout takes one command; `install.sh`
-normalizes modes and builds a deterministic Debian package, while
-`scripts/verify.ts` remains hermetic and checks release-artifact integrity.
+```bash
+curl -fsSLO https://github.com/WeAreFoolish/ORDAXIS/releases/latest/download/ordaxis-linux-x64
+chmod +x ordaxis-linux-x64
+./ordaxis-linux-x64 launch
+```
 
-No runtime dependencies; Debian GNU/Linux is the only supported platform.
+`launch` starts the local workspace and opens it in your browser. On first run
+the binary unpacks its runtime files under `~/.cache/ordaxis/<version>-<build>/`
+and keeps your projects in `~/.local/share/ordaxis` (override with
+`ORDAXIS_DATA`).
+
+> **Placeholder note:** `https://github.com/WeAreFoolish/ORDAXIS` is the
+> intended public repository URL, but that repository and its releases do not
+> exist yet. Until they are published, the curl/binary URLs above are
+> placeholders; contributors can build the same artifact locally with
+> `npm run release` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+Only these two installation methods are supported; no other user install paths
+are offered. Contributors build locally from source with Node.js 26 — see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Themes and workspace
+
+The default theme is **Minimal** (quiet warm paper). Switch themes in the
+header or press `T` to cycle; the choice is saved with your session:
+
+* **Minimal** — default, low-contrast warm paper for calm focus.
+* **Dark geek** — sleek deep-slate workspace with cyan accents and monospace
+  details; native controls and scrollbars follow the dark `color-scheme`.
+* **Follow system** — matches your desktop light/dark preference automatically.
+* **High contrast** — black/white/blue with thicker graph strokes.
+
+Themes use CSS `color-scheme` and `light-dark()` so form controls, scrollbars,
+SVG drawing colors, and canvas adapt together; switching never changes a
+program or its revision hash. See [MANUAL.md](MANUAL.md) for the workspace tour,
+Calm mode, Focus, notes/resume, refactoring, themes, keyboard shortcuts, CLI,
+and troubleshooting. Chinese reference: [MANUAL.zh.md](MANUAL.zh.md).
+
+## What is in the box
+
+* Graph-native authoring, exact checker, Turing-complete machine, visual
+  self-description and live self-modification.
+* L0 overview + L1 silhouette + L2 detail + L3 live execution, Calm mode,
+  Focus, larger text, resume card with your note, interruption-safe active-time
+  budget, atomic revisions/Undo, search/refactor/diff, project export/import.
+* One dispatcher shared by the workspace HTTP API, CLI and MCP agents.
+
+Verify the canonical scope/limits in [docs/VISION.md](docs/VISION.md), current
+acceptance evidence in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md), architecture in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), agent interface in
+[docs/MCP.md](docs/MCP.md), semantics in [docs/SEMANTICS.md](docs/SEMANTICS.md),
+privacy/data handling in [docs/PRIVACY.md](docs/PRIVACY.md), and release history
+in [CHANGELOG.md](CHANGELOG.md).
+
+## Limitations (honest summary)
+
+Target-user outcome data is insufficient; the study protocol is in
+[docs/VISION.md](docs/VISION.md). The store is a local synchronous JSON store
+whose scale budget is verified at 1,000-unit overviews and 10,000-icon drawings;
+very large repositories still need worker isolation/virtualized indexing. The
+precompiled binary currently targets Debian GNU/Linux x86_64 only.

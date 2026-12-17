@@ -7,7 +7,7 @@
 import { createInterface } from "node:readline";
 import type { Api } from "../kernel/api.ts";
 import { ApiError } from "../kernel/api.ts";
-import { METHOD_NAMES, API_METHODS } from "../kernel/rules.ts";
+import { METHOD_NAMES, API_METHODS, THEMES } from "../kernel/rules.ts";
 import { SELF_ID } from "../kernel/model.ts";
 import { VERSION } from "../kernel/version.ts";
 
@@ -58,7 +58,7 @@ const SCHEMAS: Record<string, ToolSchema> = {
   "lesson_list": { description: "List algorithm-assignment exercises (task, blanks, checks).", inputSchema: { type: "object", properties: {} } },
   "lesson_check": { description: "Grade an exercise by running its checks; returns per-check results.", inputSchema: { type: "object", properties: { id: ID }, required: ["id"] } },
   "session_get": { description: "Read the human's saved working position (program, unit, depth, language, note, last run).", inputSchema: { type: "object", properties: {} } },
-  "session_put": { description: "Save the human's working position. lastRun, when present, must be null or a fully validated record.", inputSchema: { type: "object", properties: { program: { type: "string" }, unit: { type: "string" }, depth: { type: "integer", minimum: 0, maximum: 3 }, lang: { type: "string", enum: ["en", "zh"] }, note: { type: "string" }, selected: { type: "string" }, lastRun: { type: ["object", "null"], properties: { program: { type: "string" }, unit: { type: "string" }, args: { type: "array" }, step: { type: "integer", minimum: 0 }, status: { type: "string", enum: ["ready", "running", "done", "error", "paused"] }, hash: { type: "string" }, replayable: { type: "boolean" } }, required: ["program", "unit", "args", "step", "status", "hash"] } } } },
+  "session_put": { description: "Save the human's working position and theme. lastRun, when present, must be null or a fully validated record.", inputSchema: { type: "object", properties: { program: { type: "string" }, unit: { type: "string" }, depth: { type: "integer", minimum: 0, maximum: 3 }, lang: { type: "string", enum: ["en", "zh"] }, note: { type: "string" }, selected: { type: "string" }, gentle: { type: "boolean" }, theme: { type: "string", enum: THEMES }, lastRun: { type: ["object", "null"], properties: { program: { type: "string" }, unit: { type: "string" }, args: { type: "array" }, step: { type: "integer", minimum: 0 }, status: { type: "string", enum: ["ready", "running", "done", "error", "paused"] }, hash: { type: "string" }, replayable: { type: "boolean" } }, required: ["program", "unit", "args", "step", "status", "hash"] } } } },
 };
 
 function tools(): Record<string, unknown>[] {

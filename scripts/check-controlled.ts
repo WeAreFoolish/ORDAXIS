@@ -2,7 +2,7 @@
 //
 // Two things are checked: the program type-checks under the strict settings in
 // tsconfig.json, and its source stays inside the small language subset declared
-// in docs/CONTROLLED_TS.md. Both are mechanical; neither is a matter of taste.
+// in CONTRIBUTING.md. Both are mechanical; neither is a matter of taste.
 
 import fs from "node:fs";
 import path from "node:path";

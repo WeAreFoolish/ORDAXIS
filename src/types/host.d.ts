@@ -2,7 +2,7 @@
 //
 // ORDAXIS compiles with no third-party type packages: the Node APIs it may use
 // are declared here, and nothing else is visible to the implementation. This is
-// part of the controlled TypeScript base (see docs/CONTROLLED_TS.md): a small,
+// part of the controlled TypeScript base (see CONTRIBUTING.md): a small,
 // auditable interface to the host rather than the whole of `@types/node`.
 
 declare namespace NodeJS {
@@ -96,6 +96,7 @@ declare module "node:fs" {
     readdirSync(path: string): string[];
     existsSync(path: string): boolean;
     renameSync(from: string, to: string): void;
+    copyFileSync(from: string, to: string): void;
     rmSync(path: string, opts?: { recursive?: boolean; force?: boolean }): void;
     mkdtempSync(prefix: string): string;
     statSync(path: string): Stats;
@@ -191,7 +192,7 @@ declare module "node:child_process" {
     kill(sig?: string): void;
   }
   export function spawn(cmd: string, args: string[], opts?: { stdio?: unknown; env?: Record<string, string | undefined>; detached?: boolean; cwd?: string }): CP;
-  export function spawnSync(cmd: string, args: string[], opts?: { encoding?: "utf8"; cwd?: string; timeout?: number; maxBuffer?: number; input?: string; env?: Record<string, string | undefined> }): { status: number | null; stdout: string; stderr: string; error?: { message?: string } };
+  export function spawnSync(cmd: string, args: string[], opts?: { encoding?: "utf8"; cwd?: string; timeout?: number; maxBuffer?: number; input?: string; stdio?: string; env?: Record<string, string | undefined> }): { status: number | null; stdout: string; stderr: string; error?: { message?: string } };
 }
 
 declare module "node:test" {

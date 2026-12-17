@@ -1352,6 +1352,28 @@ test("immutability: returned graph cannot corrupt store or cached layout", async
   }
 });
 
+test("session: theme persists, validates and sanitizes to the Minimal default", () => {
+  const { store, dir } = tempStore();
+  try {
+    const api = new Api(store);
+    const initial = api.call("session.get") as { theme: string };
+    assert.equal(initial.theme, "minimal");
+    const saved = api.call("session.put", { theme: "dark" }) as { theme: string };
+    assert.equal(saved.theme, "dark");
+    assert.equal((api.call("session.get") as { theme: string }).theme, "dark");
+    api.call("session.put", { theme: "contrast" });
+    assert.equal((api.call("session.get") as { theme: string }).theme, "contrast");
+    assert.throws(() => api.call("session.put", { theme: "neon" }), /theme/i);
+    const sessionFile = path.join(dir, "session.json");
+    const raw = JSON.parse(fs.readFileSync(sessionFile, "utf8")) as Record<string, unknown>;
+    raw.theme = "bogus";
+    fs.writeFileSync(sessionFile, JSON.stringify(raw));
+    assert.equal((api.call("session.get") as { theme: string }).theme, "minimal");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("delete: confirmed deletion clears revisions/session; reserved refused; trash keeps a copy", async () => {
   const { store, dir } = tempStore();
   try {

@@ -51,7 +51,7 @@ the underlying method.
 | `lesson_list` | — | exercises with task text, blanks and checks |
 | `lesson_check` | `id` | grade by executing the checks |
 | `session_get` | — | the human's saved position |
-| `session_put` | `program?`, `unit?`, `depth?`, `lang?`, `note?`, `selected?` | save the human's position |
+| `session_put` | `program?`, `unit?`, `depth?`, `lang?`, `note?`, `selected?`, `gentle?`, `theme?` | save the human's position/theme (`minimal`/`dark`/`system`/`contrast`) |
 
 Results are returned as MCP `content` (a JSON text block) **and**
 `structuredContent` (the same object), so a client can choose. Failures set

@@ -127,7 +127,7 @@ interface Raw {
 }
 
 function fetchOnce(url: string): Raw {
-  const r = spawnSync(process.execPath, ["--no-warnings", FETCHER, url], { encoding: "utf8", timeout: 9000, maxBuffer: MAX_BYTES * 8 });
+  const r = spawnSync(process.execPath, [FETCHER, url], { encoding: "utf8", timeout: 9000, maxBuffer: MAX_BYTES * 8 });
   if (r.status !== 0 || !r.stdout) {
     return { ok: false, error: r.error ? "timeout or process failure" : "no response" };
   }

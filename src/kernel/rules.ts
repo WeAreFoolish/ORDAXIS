@@ -83,6 +83,12 @@ export const API_METHODS: MethodDef[] = [
 
 export const METHOD_NAMES: string[] = API_METHODS.map((m) => m.name);
 
+export type Theme = "minimal" | "dark" | "system" | "contrast";
+export const THEMES: Theme[] = ["minimal", "dark", "system", "contrast"];
+export function isTheme(v: unknown): v is Theme {
+  return typeof v === "string" && (THEMES as string[]).includes(v);
+}
+
 export const SPEC_NOTES: { id: string; en: string; zh: string }[] = [
   {
     id: "vision",

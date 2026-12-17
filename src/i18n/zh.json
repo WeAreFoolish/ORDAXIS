@@ -11,7 +11,7 @@
   "focusExit": "退出专注",
   "help": "帮助",
   "helpTitle": "使用方式",
-  "helpKeys": "快捷键：N 下一步 · F 运行完 · R 重置 · 0–3 观测深度 · G 专注 · C 平静 · L 语言 · ? 帮助 · Esc 关闭。",
+  "helpKeys": "快捷键：N 下一步 · F 运行完 · R 重置 · 0–3 观测深度 · G 专注 · C 平静 · L 语言 · T 主题 · ? 帮助 · Esc 关闭。",
   "helpDepth": "观测深度只改变同一张图的标注多少。L0 是过程调用图，L1 是 DRAKON 剪影，L2 增加类型与实参，L3 跟随正在运行的图标。深度从不改变程序。",
   "helpInvariant": "一个版本只有一个身份：其规范图的 SHA-256。图形、检查器、人的工作区与 Agent 的 MCP 调用都解析到同一个对象。",
   "helpLessons": "练习是含有一个待填图标的图。从允许的算子中选择，运行检查，结果由执行该图来评定。",
@@ -235,5 +235,11 @@
   "deleteTrash": "在 trash/ 中保留可恢复副本",
   "deleteProgramConfirm": "删除程序",
   "deleteDone": "已删除 {id}",
-  "deletedElsewhere": "该程序已在其他视图中被删除"
+  "deletedElsewhere": "该程序已在其他视图中被删除",
+  "theme": "主题",
+  "themeMinimal": "极简",
+  "themeDark": "深色极客",
+  "themeSystem": "跟随系统",
+  "themeContrast": "高对比度",
+  "helpTheme": "主题可在极简（默认暖纸色）、深色极客（深色工作区与青色点缀）、跟随系统（匹配桌面的浅色/深色偏好）与高对比度之间切换。按 T 循环切换；选择会随会话保存。"
 }

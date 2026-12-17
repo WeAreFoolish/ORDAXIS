@@ -1,6 +1,5 @@
 {
   "version": "5.4.2",
-  "package": "ordaxis_5.4.2_all.deb",
-  "notes": "ORDAXIS V5.4.2 baseline: graph-native authoring, traceable optimization, project refactoring, scale-aware layout, calm bipolar-friendly workspace.",
-  "sha256": "d3e1684c0f13234ee52772fc97522b860e77cdae5e647a231e666b921f1dcb75"
+  "artifact": "ordaxis-linux-x64",
+  "notes": "ORDAXIS V5.4.2 baseline: graph-native authoring, traceable optimization, project refactoring, scale-aware layout, calm bipolar-friendly workspace, switchable Minimal / Dark geek / System / High-contrast themes."
 }

@@ -1,56 +1,81 @@
 #!/usr/bin/env bash
-# Install ORDAXIS runtime on Debian GNU/Linux.
-# Honors PREFIX (default /usr/local) and DESTDIR (packaging staging root).
+# ORDAXIS one-step installer / uninstaller.
+# Supported user installation methods are strictly:
+#   1) this curl script
+#   2) the precompiled binary downloaded from releases
+# Repository URL below is a placeholder until the public repository/releases exist.
 set -euo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-PREFIX=${PREFIX:-/usr/local}
-DESTDIR=${DESTDIR:-}
+
+REPO_URL=${ORDAXIS_REPO_URL:-https://github.com/WeAreFoolish/ORDAXIS}
+RELEASE_BASE=${ORDAXIS_RELEASE_BASE:-${REPO_URL%/}/releases/latest/download}
+BIN_DIR=${ORDAXIS_BIN_DIR:-$HOME/.local/bin}
+APPS_DIR=${ORDAXIS_APPS_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/applications}
+BINARY="$BIN_DIR/ordaxis"
+DESKTOP="$APPS_DIR/ordaxis.desktop"
+
+if [ "${1:-}" = "--uninstall" ] || [ "${1:-}" = "uninstall" ]; then
+  rm -f "$BINARY" "$DESKTOP"
+  echo "ORDAXIS runtime removed. Your projects and notes were kept."
+  exit 0
+fi
 
 if ! grep -qE '^ID="?debian"?$' /etc/os-release 2>/dev/null; then
-  echo "ORDAXIS supports Debian GNU/Linux only (ID=debian required)." >&2
+  echo "ORDAXIS precompiled binaries support Debian GNU/Linux only (ID=debian required)." >&2
   exit 1
 fi
-if ! command -v node >/dev/null 2>&1; then
-  echo "ORDAXIS requires Node.js 26 on PATH (Debian ships an older nodejs; install Node 26 via nvm/NodeSource/backport first)." >&2
+ARCH=$(uname -m)
+if [ "$ARCH" != "x86_64" ] && [ "$ARCH" != "amd64" ]; then
+  echo "ORDAXIS precompiled binaries are currently built for x86_64 Debian (found $ARCH)." >&2
   exit 1
 fi
-NODE_MAJOR=$(node -p "process.versions.node.split('.')[0]" 2>/dev/null || echo 0)
-if [ "${NODE_MAJOR:-0}" -lt 26 ]; then
-  echo "ORDAXIS requires Node.js 26 or newer (found $(node --version 2>/dev/null || echo unknown))." >&2
+for cmd in curl sha256sum install mktemp; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "Missing required command: $cmd" >&2
+    exit 1
+  fi
+done
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+ASSET_URL="${RELEASE_BASE%/}/ordaxis-linux-x64"
+SUM_URL="${RELEASE_BASE%/}/SHA256SUMS"
+if ! curl -fsSL --max-time 300 "$ASSET_URL" -o "$TMP/ordaxis-linux-x64"; then
+  echo "Could not download the precompiled ORDAXIS binary from $ASSET_URL" >&2
+  echo "The repository URL ($REPO_URL) is a placeholder until releases are published; use the precompiled binary download instead." >&2
+  exit 1
+fi
+if ! curl -fsSL --max-time 60 "$SUM_URL" -o "$TMP/SHA256SUMS"; then
+  echo "Could not download SHA256SUMS from $SUM_URL" >&2
+  exit 1
+fi
+EXPECTED=$(awk '$2 == "ordaxis-linux-x64" { print $1 }' "$TMP/SHA256SUMS" | head -n 1)
+if ! printf '%s' "$EXPECTED" | grep -qE '^[0-9a-fA-F]{64}$'; then
+  echo "SHA256SUMS does not contain a valid hash for ordaxis-linux-x64; refusing to install." >&2
+  exit 1
+fi
+ACTUAL=$(sha256sum "$TMP/ordaxis-linux-x64" | awk '{ print $1 }')
+if [ "$EXPECTED" != "$ACTUAL" ]; then
+  echo "Checksum mismatch for ordaxis-linux-x64; refusing to install." >&2
   exit 1
 fi
 
-LIB="$DESTDIR$PREFIX/lib/ordaxis"
-BIN="$DESTDIR$PREFIX/bin"
-APPS="$DESTDIR$PREFIX/share/applications"
-DOCS="$DESTDIR$PREFIX/share/doc/ordaxis"
+install -d "$BIN_DIR" "$APPS_DIR"
+install -m 0755 "$TMP/ordaxis-linux-x64" "$BINARY"
+cat > "$DESKTOP" <<DESKTOP_ENTRY
+[Desktop Entry]
+Type=Application
+Name=ORDAXIS
+Name[zh]=ORDAXIS
+Comment=Graph-native algorithm notebook with a calm workspace
+Comment[zh]=图形原生算法笔记本，平静的工作区
+Exec="$BINARY" launch
+Terminal=false
+Categories=Development;Education;
+StartupNotify=true
+DESKTOP_ENTRY
+chmod 0644 "$DESKTOP"
 
-# Upgrade hygiene: remove legacy artifacts/dev payloads from older installs.
-rm -rf "$LIB/artifacts" "$LIB/scripts" "$LIB/tests" "$LIB/bin"
-rm -f "$LIB/Makefile" "$LIB/tsconfig.json" "$LIB/install.sh"
-rm -f "$LIB/docs"/ORDAXIS_PRODUCT_SPEC_V*.txt
-
-install -d "$LIB" "$LIB/src" "$LIB/public" "$LIB/graphs" "$LIB/docs" "$LIB/bin" "$LIB/packaging" "$BIN" "$APPS" "$DOCS"
-cp -R "$ROOT/src/." "$LIB/src/"
-cp -R "$ROOT/public/." "$LIB/public/"
-cp -R "$ROOT/graphs/." "$LIB/graphs/"
-cp -R "$ROOT/docs/." "$LIB/docs/"
-cp "$ROOT/package.json" "$ROOT/release.json" "$ROOT/README.md" "$ROOT/MANUAL.md" "$ROOT/MANUAL.zh.md" "$ROOT/uninstall.sh" "$LIB/"
-cp "$ROOT/bin/ordaxis-launcher" "$BIN/ordaxis-launcher"
-cp "$ROOT/bin/ordaxis-launcher" "$LIB/bin/ordaxis-launcher"
-cp "$ROOT/packaging/ordaxis.desktop" "$LIB/packaging/ordaxis.desktop"
-cp "$ROOT/packaging/ordaxis.desktop" "$APPS/ordaxis.desktop"
-
-cat > "$BIN/ordaxis" <<WRAP
-#!/bin/sh
-exec node --no-warnings "$PREFIX/lib/ordaxis/src/main.ts" "\$@"
-WRAP
-
-# Normalize permissions: directories traversable, text/docs readable, launchers executable.
-find "$LIB" "$DOCS" -type d -exec chmod 0755 {} +
-find "$LIB" "$DOCS" -type f -exec chmod 0644 {} +
-chmod 0755 "$LIB/bin/ordaxis-launcher" "$LIB/uninstall.sh" "$BIN/ordaxis-launcher" "$BIN/ordaxis"
-
-cp "$ROOT/README.md" "$ROOT/MANUAL.md" "$ROOT/MANUAL.zh.md" "$ROOT/release.json" "$DOCS/"
-find "$DOCS" -type f -exec chmod 0644 {} +
-exit 0
+echo "ORDAXIS installed to $BINARY"
+echo "Next: double-click ORDAXIS in your applications menu, or run:"
+echo "  \"$BINARY\" launch"
+echo "Uninstall with: curl -fsSL ${REPO_URL}/raw/main/install.sh | bash -s -- --uninstall"

@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="minimal">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>ORDAXIS — graph-native programming</title>
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -29,6 +30,15 @@
       <select id="lang">
         <option value="en">English</option>
         <option value="zh">中文</option>
+      </select>
+    </label>
+    <label class="theme">
+      <span class="sr" id="themeLabel">Theme</span>
+      <select id="theme" title="Theme">
+        <option value="minimal">Minimal</option>
+        <option value="dark">Dark geek</option>
+        <option value="system">Follow system</option>
+        <option value="contrast">High contrast</option>
       </select>
     </label>
     <button id="calmToggle" class="ghost" title="calm mode"></button>

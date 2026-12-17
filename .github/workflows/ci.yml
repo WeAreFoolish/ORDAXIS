@@ -10,7 +10,7 @@ jobs:
       - name: Install Debian base packages
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git chromium xdg-utils dpkg-dev
+          apt-get install -y --no-install-recommends ca-certificates curl git chromium xdg-utils
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -22,13 +22,7 @@ jobs:
           npm test
           npm run lint:controlled
           npm run lint:docs
-          npm run lint:contracts
           node --no-warnings src/main.ts self
           npm run verify
-      - name: Debian package install smoke
-        run: |
-          apt-get install -y --no-install-recommends nodejs
-          dpkg -i dist/ordaxis_*_all.deb
-          ordaxis --help | head -5
       - name: Workspace UI smoke
         run: npm run ui:smoke

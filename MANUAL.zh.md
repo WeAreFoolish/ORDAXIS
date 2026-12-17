@@ -5,7 +5,18 @@
 
 ## 1. 启动
 
-如果已通过 `./install.sh` 或 `.deb` 安装，直接双击应用菜单里的 **ORDAXIS** 图标（或运行 `ordaxis-launcher`）即可，无需打开终端。终端方式：`ordaxis serve`。在源码目录中也可运行 `./bin/ordaxis-launcher` 或 `./bin/ordaxis serve`。
+ORDAXIS 仅支持两种安装方式（仓库地址 `https://github.com/WeAreFoolish/ORDAXIS` 目前为占位，发布前请用下方占位链接）：
+
+```bash
+# 方式一：curl 安装脚本
+curl -fsSL https://github.com/WeAreFoolish/ORDAXIS/raw/main/install.sh | bash
+# 方式二：直接下载预编译 Debian x86_64 二进制
+curl -fsSLO https://github.com/WeAreFoolish/ORDAXIS/releases/latest/download/ordaxis-linux-x64
+chmod +x ordaxis-linux-x64
+./ordaxis-linux-x64 launch
+```
+
+安装后双击应用菜单里的 **ORDAXIS** 图标，或运行 `~/.local/bin/ordaxis launch`，无需打开终端。
 
 然后在浏览器打开终端里显示的地址（默认
 `http://127.0.0.1:7787`）。停止时在终端按 `Ctrl+C`。
@@ -16,7 +27,7 @@
 - 中间：**DRAKON 图形**。点击图形选中；拖动背景平移，滚轮缩放。
 - 右侧：检查器。可编辑算子、参数、分支、过程签名和名字；不需要输入任何
   源代码。选择图标后，规则/类型/签名收在“详细”折叠区中。
-- 顶部：**平静模式**隐藏哈希、规则标签、“详细”和优化依据等次要信息；**专注**只保留图形；**Aa** 放大文字。
+- 顶部：**平静模式**隐藏哈希、规则标签、“详细”和优化依据等次要信息；**专注**只保留图形；**Aa** 放大文字；主题可在 **极简（默认）/ 深色极客 / 跟随系统 / 高对比度** 间切换（按 `T` 循环），随会话保存且不改变程序。
 - 未选中图标时的检查器操作：**简化常量**（先预览再应用，可撤销）、**搜索项目**、**重命名程序**；过程行上的**重命名过程**；图标上的**复制图标**；组件上的**同步组件**；**历史**中可与当前版本比较差异并加载更早版本。
 - 离开工作区的时间不会计入暂停运行的预算，回来后可安全继续。
 - 底部：**下一步**、**25 步**、**完成**、**停止**、**重置**；输出和变量在
@@ -47,7 +58,7 @@ L2 参数/类型/表达式、L3 运行位置和实时值。
   的运行会明确拒绝重放，而不是悄悄从头重跑。
 - 预算暂停后按“完成”会尊重更大的预算；运行中可以按“停止”。
 
-## 5. 项目包、组件与更新
+## 5. 项目包、组件与命令
 
 ```bash
 ordaxis export my.ordpkg
@@ -57,17 +68,16 @@ ordaxis search 文本                          # 搜索整个项目
 ordaxis refactor rename-unit 旧 新 --apply   # 跨项目重命名过程或变量
 ordaxis diff ID --from 1 --to 2             # 查看版本结构差异与调用影响
 ordaxis rename ID --new-id 新编号            # 重命名程序并保留历史
-ordaxis update --check
-./scripts/build-deb.sh                     # 生成 dist/ordaxis_5.4.2_all.deb
+ordaxis delete ID --yes                    # 删除一个程序（可加 --trash 保留可恢复副本）
 ```
 
-界面中可用“导出项目 / 导入项目”下载或选择 `.ordpkg`；选中“嵌入组件”可把另一个程序作为组件嵌入当前图，其过程以 `math--double` 这样的名字出现在调用列表和 L0 概览中。详细格式见 `docs/PROJECTS.md`。 也可在界面中使用“删除程序”（需确认）删除单个程序及其版本与会话引用，并可选在 `trash/` 中保留可恢复副本。
+界面中可用“导出项目 / 导入项目”下载或选择 `.ordpkg`；选中“嵌入组件”可把另一个程序作为组件嵌入当前图，其过程以 `math--double` 这样的名字出现在调用列表和 L0 概览中。也可在界面中使用“删除程序”（需确认）删除单个程序及其版本与会话引用，并可选在 `trash/` 中保留可恢复副本。
 
 ## 6. 遇到问题
 
 | 现象 | 处理 |
 | - | - |
-| `command not found` | 已安装请用 `ordaxis serve`；源码目录用 `./bin/ordaxis serve` |
+| `command not found` | 使用 `~/.local/bin/ordaxis launch`，或把 `~/.local/bin` 加入 PATH |
 | 端口被占用 | 打开已运行的地址，或按 `Ctrl+C` 停止旧终端后重试 |
 | 页面空白 | 等三秒刷新；确认终端里显示 “ready” |
 | 想回到旧版本 | 检查器“历史”里选择“恢复到此版本”，或按 `Ctrl+Z` 撤销 |

@@ -16,8 +16,6 @@ import { METHOD_NAMES } from "./kernel/rules.ts";
 import { SELF_ID } from "./kernel/model.ts";
 import type { PatchOp } from "./kernel/patch.ts";
 import { asProgram, programHash } from "./kernel/ir.ts";
-import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
 import { VERSION } from "./kernel/version.ts";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -52,6 +50,7 @@ function apiFrom(flags: Record<string, string | boolean>): Api {
 
 const HELP = `ORDAXIS ${VERSION} — graph-native programming system
 
+ordaxis launch  [--port 7787] [--host 127.0.0.1] [--data DIR]   start workspace and open browser
 ordaxis serve   [--port 7787] [--host 127.0.0.1] [--data DIR]   workspace + API
 ordaxis mcp     [--data DIR]                                    MCP over stdio
 ordaxis run     <id> [--unit U] [--args 1,2] [--max N] [--json] run a program
@@ -70,8 +69,6 @@ ordaxis import  <file|dir> [--conflict skip|rename|replace]     import a project
 ordaxis registry [--lang en|zh]                                 operators and signatures
 ordaxis self    [--json]                                        conformance checks
 ordaxis doctor                                                  environment check
-ordaxis update  --check [--manifest FILE]                       check for an available release
-ordaxis update  --apply FILE.deb                                verify and install a .deb update
 
 Data lives in $ORDAXIS_DATA or ~/.local/share/ordaxis.
 Workspace: http://127.0.0.1:7787   ·   Docs: docs/ACCEPTANCE.md`;
@@ -86,11 +83,12 @@ function main(): void {
   }
   try {
     switch (cmd) {
+      case "launch":
       case "serve": {
         const api = apiFrom(flags);
         const port = Number(flags.port ?? process.env.PORT ?? 7787);
         const host = typeof flags.host === "string" ? flags.host : "127.0.0.1";
-        serve(api, { host, port });
+        serve(api, { host, port, openBrowser: cmd === "launch" });
         return;
       }
       case "mcp": {
@@ -311,10 +309,6 @@ function main(): void {
         doctor();
         return;
       }
-      case "update": {
-        update(flags);
-        return;
-      }
       case "examples": {
         const api = apiFrom(flags);
         for (const p of api.store.list()) {
@@ -409,80 +403,6 @@ function packageFromPath(input: string): unknown {
   };
 }
 
-function compareVersions(a: string, b: string): number {
-  const pa = a.replace(/^v/i, "").split(/[.-]/).map((x) => Number(x) || 0);
-  const pb = b.replace(/^v/i, "").split(/[.-]/).map((x) => Number(x) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (d !== 0) return d > 0 ? 1 : -1;
-  }
-  return 0;
-}
-
-function readManifest(pathOrEmpty: string): { version?: string; package?: string; sha256?: string; notes?: string } {
-  const file = pathOrEmpty || path.join(ROOT, "release.json");
-  try {
-    const raw = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
-    return {
-      version: typeof raw.version === "string" ? raw.version : undefined,
-      package: typeof raw.package === "string" ? raw.package : undefined,
-      sha256: typeof raw.sha256 === "string" ? raw.sha256 : undefined,
-      notes: typeof raw.notes === "string" ? raw.notes : undefined,
-    };
-  } catch {
-    return {};
-  }
-}
-
-function sha256File(file: string): string {
-  return createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-}
-
-function update(flags: Record<string, string | boolean>): void {
-  if (typeof flags.apply === "string") {
-    const file = flags.apply;
-    if (!fs.existsSync(file)) fail("update package not found", file);
-    const manifest = readManifest(typeof flags.manifest === "string" ? flags.manifest : "");
-    if (!manifest.sha256 || !/^[0-9a-f]{64}$/i.test(manifest.sha256)) {
-      fail("update manifest has no sha256 checksum", "refusing to install an unverified package; add a 64-hex sha256 to release.json or --manifest");
-    }
-    const sum = sha256File(file);
-    if (manifest.sha256.toLowerCase() !== sum) {
-      fail("update checksum mismatch", `expected ${manifest.sha256}, got ${sum}`);
-    }
-    const info = spawnSync("dpkg-deb", ["-f", file, "Package", "Version"], { encoding: "utf8" });
-    if ((info.status ?? 1) !== 0) fail("not a readable Debian package", info.stderr || file);
-    const fields = new Map<string, string>();
-    for (const line of info.stdout.split("\n")) {
-      const at = line.indexOf(":");
-      if (at > 0) fields.set(line.slice(0, at).trim(), line.slice(at + 1).trim());
-    }
-    if (fields.get("Package") !== "ordaxis") fail("update is not an ORDAXIS package", `found package: ${fields.get("Package") ?? "?"}`);
-    if (manifest.version && compareVersions(fields.get("Version") ?? "", manifest.version) !== 0) {
-      fail("update package version does not match the manifest", `manifest ${manifest.version}, package ${fields.get("Version") ?? "?"}`);
-    }
-    const r = spawnSync("dpkg", ["-i", file], { encoding: "utf8" });
-    if (r.stdout) process.stdout.write(r.stdout);
-    if (r.stderr) process.stderr.write(r.stderr);
-    if ((r.status ?? 1) !== 0) fail("could not install the update", "run as root or use: sudo dpkg -i " + file);
-    process.stdout.write("ORDAXIS update installed.\n");
-    return;
-  }
-  const manifest = readManifest(typeof flags.manifest === "string" ? flags.manifest : "");
-  const available = manifest.version ?? VERSION;
-  const cmp = compareVersions(available, VERSION);
-  process.stdout.write(`installed  ${VERSION}\n`);
-  process.stdout.write(`available  ${available}\n`);
-  if (cmp > 0) {
-    process.stdout.write(`update available${manifest.package ? `: ${manifest.package}` : ""}\n`);
-    if (manifest.notes) process.stdout.write(`${manifest.notes}\n`);
-    if (typeof flags.apply !== "string") process.stdout.write("Apply with: ordaxis update --apply dist/" + (manifest.package ?? "ordaxis.deb") + "\n");
-  } else {
-    process.stdout.write("ORDAXIS is up to date.\n");
-  }
-  process.stdout.write("Data migration: untouched/legacy seeds are upgraded on start; valid user revisions are preserved (older compatible copies are quarantined).\n");
-}
-
 function renderUnit(u: Unit, lang: Lang, depth: number): string {
   const pad = (n: number): string => "  ".repeat(n);
   const tr = (en: string, zh: string): string => (lang === "zh" ? zh : en);
@@ -542,9 +462,12 @@ function doctor(): void {
   rows.push(["seed graphs", has("graphs"), path.join(ROOT, "graphs")]);
   rows.push(["workspace assets", has("public/index.html") && has("src/web/app.ts"), "public · src/web"]);
   rows.push(["MCP dispatcher", true, `${METHOD_NAMES.length} methods`]);
-  const manifest = readManifest("");
-  rows.push(["release manifest", !!manifest.version, manifest.version ? `version ${manifest.version}` : "release.json missing"]);
-  rows.push(["desktop launcher", has("bin/ordaxis-launcher") && has("packaging/ordaxis.desktop"), "bin/ordaxis-launcher · packaging/ordaxis.desktop"]);
+  let manifestVersion = "";
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(ROOT, "release.json"), "utf8")) as { version?: unknown };
+    if (typeof raw.version === "string") manifestVersion = raw.version;
+  } catch { /* missing manifest */ }
+  rows.push(["release manifest", manifestVersion !== "", manifestVersion ? `version ${manifestVersion}` : "release.json missing"]);
   const legacyDir = path.join(process.env.ORDAXIS_LEGACY_PREFIX ?? "/usr/local", "lib", "ordaxis");
   const legacyBin = path.join(process.env.ORDAXIS_LEGACY_PREFIX ?? "/usr/local", "bin", "ordaxis");
   if (fs.existsSync(legacyDir) || fs.existsSync(legacyBin)) {
@@ -555,7 +478,7 @@ function doctor(): void {
     } catch { /* absent */ }
     const same = path.resolve(legacyDir) === path.resolve(ROOT);
     if (!same || legacyVer !== VERSION) {
-      process.stdout.write(`WARN  ${"legacy installation".padEnd(36)} ${legacyDir} reports ${legacyVer}; this runtime is ${VERSION}.\n      Run sudo ./install.sh to replace it or sudo ./uninstall.sh to remove it.\n`);
+      process.stdout.write(`WARN  ${"legacy installation".padEnd(36)} ${legacyDir} reports ${legacyVer}; this runtime is ${VERSION}.\n      Remove the old /usr/local copy with its original uninstaller; install current ORDAXIS with the curl script or precompiled binary.\n`);
     }
   }
   for (const [name, ok, detail] of rows) process.stdout.write(`${ok ? "OK  " : "FAIL"} ${name.padEnd(36)} ${detail}\n`);

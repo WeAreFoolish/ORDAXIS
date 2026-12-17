@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { spawnSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
 import { Api, ApiError, type ApiEvent } from "../kernel/api.ts";
 import { VERSION } from "../kernel/version.ts";
@@ -27,6 +28,7 @@ let activeBodies = 0;
 export interface ServeOptions {
   host: string;
   port: number;
+  openBrowser?: boolean;
 }
 
 function allowedHostHeaders(host: string, port: number): Set<string> {
@@ -118,6 +120,11 @@ export function serve(api: Api, opts: ServeOptions): void {
   server.listen(opts.port, opts.host, () => {
     const url = `http://${opts.host}:${opts.port}`;
     process.stdout.write(`ORDAXIS ${VERSION} ready\n  workspace  ${url}\n  data       ${api.store.dir}\n  transports http · mcp-stdio · /mcp\n  languages  en · zh\n`);
+    if (opts.openBrowser === true) {
+      setTimeout(() => {
+        try { spawnSync("xdg-open", [url], { stdio: "ignore", timeout: 5000 }); } catch { /* no browser opener */ }
+      }, 350);
+    }
   });
 }
 
