@@ -1,0 +1,46 @@
+name: release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    container: debian:sid
+    steps:
+      - name: Install Debian build packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git binutils file
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+      - name: Install pinned development toolchain
+        run: npm ci
+      - name: Build reproducible pinned binary
+        run: |
+          npm run release
+          expected=$(node -p "JSON.parse(require('fs').readFileSync('release.json','utf8')).sha256")
+          actual=$(sha256sum dist/ordaxis-linux-x64 | awk '{print $1}')
+          echo "expected=$expected actual=$actual"
+          test "$expected" = "$actual"
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          release=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "$api/releases/tags/v5.4.2")
+          id=$(printf '%s' "$release" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).id))')
+          assets=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "$api/releases/$id/assets")
+          for pair in "ordaxis-linux-x64:dist/ordaxis-linux-x64" "SHA256SUMS:dist/SHA256SUMS" "THIRD_PARTY_NOTICES.md:THIRD_PARTY_NOTICES.md" "install.sh:install.sh"; do
+            name=${pair%%:*}
+            file=${pair#*:}
+            existing=$(printf '%s' "$assets" | NAME="$name" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s).find(x=>x.name===process.env.NAME);console.log(a?a.id:"")})')
+            if [ -n "$existing" ]; then
+              curl -fsS -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$api/releases/assets/$existing" >/dev/null
+            fi
+            curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary "@$file" "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/$id/assets?name=$name" >/dev/null
+            echo "uploaded $name"
+          done
