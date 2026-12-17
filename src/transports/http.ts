@@ -29,6 +29,8 @@ export interface ServeOptions {
   host: string;
   port: number;
   openBrowser?: boolean;
+  /** Number of nearby ports to try when the requested port is occupied (0 = fail cleanly). */
+  fallbackPorts?: number;
 }
 
 function allowedHostHeaders(host: string, port: number): Set<string> {
@@ -64,9 +66,10 @@ const SECURITY_HEADERS: Record<string, string> = {
   "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
-export function serve(api: Api, opts: ServeOptions): void {
+export function serve(api: Api, opts: ServeOptions): Promise<void> {
+  return new Promise((resolve, reject) => {
   const clients = new Map<ServerResponse, boolean>();
-  const hosts = allowedHostHeaders(opts.host, opts.port);
+  let hosts = allowedHostHeaders(opts.host, opts.port);
   const broadcast = (e: ApiEvent): void => {
     const data = `data: ${JSON.stringify(e)}\n\n`;
     for (const [c, blocked] of clients) {
@@ -110,21 +113,44 @@ export function serve(api: Api, opts: ServeOptions): void {
   }, 15_000);
   void heartbeat;
 
-  const server = createServer((req, res) => {
-    route(api, req, res, clients, hosts).catch((e) => {
-      const err = e instanceof ApiError ? e : new ApiError("E-INTERNAL", (e as Error).message, "内部错误");
-      sendJson(res, statusFor(err), { ok: false, error: { code: err.code, message: err.en, messageZh: err.zh, details: err.details } });
+  const listen = (port: number, remaining: number): void => {
+    hosts = allowedHostHeaders(opts.host, port);
+    const server = createServer((req, res) => {
+      route(api, req, res, clients, hosts).catch((e) => {
+        const err = e instanceof ApiError ? e : new ApiError("E-INTERNAL", (e as Error).message, "内部错误");
+        sendJson(res, statusFor(err), { ok: false, error: { code: err.code, message: err.en, messageZh: err.zh, details: err.details } });
+      });
     });
-  });
-
-  server.listen(opts.port, opts.host, () => {
-    const url = `http://${opts.host}:${opts.port}`;
-    process.stdout.write(`ORDAXIS ${VERSION} ready\n  workspace  ${url}\n  data       ${api.store.dir}\n  transports http · mcp-stdio · /mcp\n  languages  en · zh\n`);
-    if (opts.openBrowser === true) {
-      setTimeout(() => {
-        try { spawnSync("xdg-open", [url], { stdio: "ignore", timeout: 5000 }); } catch { /* no browser opener */ }
-      }, 350);
-    }
+    let retired = false;
+    server.on("error", (raw: unknown) => {
+      const err = raw as { code?: string; message?: string };
+      if (err.code === "EADDRINUSE" && remaining > 0 && !retired) {
+        retired = true;
+        try { server.close(); } catch { /* not listening yet */ }
+        listen(port + 1, remaining - 1);
+        return;
+      }
+      clearInterval(externalPoll);
+      clearInterval(heartbeat);
+      const msg = err.code === "EADDRINUSE"
+        ? `port ${port} is already in use; close the other process or pass --port <other>`
+        : `could not start server: ${err.message ?? String(raw)}`;
+      reject(new Error(msg));
+    });
+    server.listen(port, opts.host, () => {
+      if (retired) return;
+      const url = `http://${opts.host}:${port}`;
+      process.stdout.write(`ORDAXIS ${VERSION} ready\n  workspace  ${url}\n  data       ${api.store.dir}\n  transports http · mcp-stdio · /mcp\n  languages  en · zh\n`);
+      if (port !== opts.port) process.stdout.write(`  note       port ${opts.port} was busy; using nearby port ${port}\n`);
+      if (opts.openBrowser === true) {
+        setTimeout(() => {
+          try { spawnSync("xdg-open", [url], { stdio: "ignore", timeout: 5000 }); } catch { /* no browser opener */ }
+        }, 350);
+      }
+      resolve();
+    });
+  };
+  listen(opts.port, Math.max(0, opts.fallbackPorts ?? 0));
   });
 }
 

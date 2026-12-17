@@ -234,7 +234,10 @@ kernel owns the redirect loop and the whitelist decision. The result is a record
 
 `host/save(name, value)` writes `dataDir/host/name.json` atomically;
 `host/load(name, default)` reads it, returning the default on absence or damage.
-Names are restricted to letters, digits, `_` and `-`. These effects are how the
+`net/get` performs one synchronous child fetch per hop (redirects ≤ 5, abort
+timeout ≈ 7 s) and therefore blocks the embedding host event loop for that
+duration; embedded apps should isolate it in a worker or child process. These
+effects are how the
 program state such as persisted configuration, indexes or boards survives
 between runs. The workspace passes its store directory.
 

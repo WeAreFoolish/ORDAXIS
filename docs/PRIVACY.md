@@ -34,11 +34,14 @@ metadata and quarantine/staging scratch.
   only when you delete the data directory or remove those files yourself.
 * To delete everything, stop ORDAXIS and remove your data directory
   (`rm -rf ~/.local/share/ordaxis` or `$ORDAXIS_DATA`). To uninstall the runtime
-  while keeping your data, run the curl installer with `--uninstall`:
-  `curl -fsSL https://github.com/WeAreFoolish/ORDAXIS/raw/main/install.sh | bash -s -- --uninstall`
-  (placeholder repository URL until published). The precompiled binary caches
-  its runtime files under `~/.cache/ordaxis/<version>-<build>/`; remove that
-  cache directory to reclaim space or after upgrading.
+  and its runtime cache while keeping your projects and notes, run the curl
+  installer with `--uninstall`:
+  `curl -fsSL https://github.com/WeAreFoolish/ORDAXIS/raw/main/install.sh | bash -s -- --uninstall`.
+  The precompiled binary caches its runtime files under
+  `~/.cache/ordaxis/<version>-<build>/` (0700 directories / 0600 files,
+  SHA-256-verified against the embedded manifest; tampered files are
+  re-extracted). Older version/build caches are removed on upgrade. Uninstall
+  removes the runtime cache; `$ORDAXIS_DATA` is kept unless you delete it.
 * For any user study, obtain informed consent, minimize data collection, keep
   notes/recordings separate from project data when possible, and let
   participants withdraw and request deletion.

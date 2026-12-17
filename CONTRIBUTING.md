@@ -5,7 +5,13 @@ Node.js 26 (`nvm use` reads `.nvmrc`). The user-facing product installs only via
 the curl script or the precompiled binary; this file is for contributors who
 build and verify from source.
 
-## Development setup
+## VCS and development setup
+
+The repository is version-controlled with **Jujutsu (jj)** and pushed to GitHub
+through jj's Git backend (bookmark `main`, tag `v5.4.2`). Clone with
+`jj git clone https://github.com/WeAreFoolish/ORDAXIS`; use `jj status`,
+`jj diff`, `jj commit -m "..."`, and `jj git push -b main`. For a workspace
+already checked out with Git, run `jj git init --colocate` once to attach jj.
 
 ```bash
 nvm use            # Node 26.15.0 from .nvmrc
@@ -14,14 +20,23 @@ npm test
 npm run lint:controlled
 npm run lint:docs
 npm run ui:smoke   # real Chromium checks (Chromium 156 installed)
-npm run verify     # full hermetic acceptance (builds the release binary in a temp dir)
+npm run verify     # full hermetic acceptance (builds the release binary twice in temp)
 npm run release    # builds dist/ordaxis-linux-x64 + SHA256SUMS locally
 ```
 
-`npm run test` and `verify` must pass on a clean git worktree; `lint:docs`
-checks documentation claims, paths, install-method policy, privacy mappings,
-theme hooks and client/server payload contracts. `lint:controlled` type-checks
-and scans all TypeScript for the controlled subset.
+`npm test` and `verify` must pass on a clean jj working copy (or git checkout in
+CI); `lint:docs` checks documentation claims, paths, install-method policy,
+privacy mappings, theme hooks and client/server payload contracts including
+field types and nested shapes. `lint:controlled` type-checks and scans all
+TypeScript for the controlled subset. The release binary also requires
+`binutils` (`strip`) on Debian; the Node runtime is stripped before SEA
+injection so the fixed `/tmp/ordaxis-sea-build` path and output are
+byte-reproducible. After changing embedded files, run `npm run release`, update
+`release.json` `sha256` and `build` to the printed values, then `npm run verify`
+(which checks two clean builds match the pin). The binary verifies the SHA-256
+of every extracted cache file and re-extracts on tampering; `--uninstall`
+removes the cache. Third-party notices for embedded Node/V8/ICU/OpenSSL live in
+`THIRD_PARTY_NOTICES.md`.
 
 ## Principles
 

@@ -32,7 +32,7 @@ interface Port {
   name: string;
   x: number;
   y: number;
-  side: string;
+  side: "top" | "bottom" | "left" | "right";
 }
 
 interface LayoutNode {
@@ -125,6 +125,13 @@ interface Diagnostic {
   block?: string;
 }
 
+interface FrameView {
+  unit: string;
+  node: string;
+  vars: Record<string, unknown>;
+  into?: string;
+}
+
 interface RunState {
   id: string;
   programId: string;
@@ -134,7 +141,7 @@ interface RunState {
   status: "ready" | "running" | "done" | "error" | "paused";
   steps: number;
   maxSteps: number;
-  frames: { unit: string; node: string; vars: Record<string, unknown>; into?: string }[];
+  frames: FrameView[];
   depth: number;
   current: { unit: string; node: string; kind: string } | null;
   output: { step: number; text: string }[];
@@ -237,7 +244,7 @@ interface Session {
   lang: Lang;
   note: string;
   selected: string | null;
-  gentle?: boolean;
+  gentle: boolean;
   theme: Theme;
   updated: string;
   lastRun: { program: string; unit: string; args: unknown[]; step: number; status: string; hash: string; replayable?: boolean } | null;

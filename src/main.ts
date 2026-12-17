@@ -88,7 +88,10 @@ function main(): void {
         const api = apiFrom(flags);
         const port = Number(flags.port ?? process.env.PORT ?? 7787);
         const host = typeof flags.host === "string" ? flags.host : "127.0.0.1";
-        serve(api, { host, port, openBrowser: cmd === "launch" });
+        serve(api, { host, port, openBrowser: cmd === "launch", fallbackPorts: cmd === "launch" ? 30 : 0 }).catch((e) => {
+          process.stderr.write(`ordaxis: ${(e as Error).message}\n`);
+          process.exit(1);
+        });
         return;
       }
       case "mcp": {

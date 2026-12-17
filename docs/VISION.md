@@ -24,9 +24,12 @@ cognitive/interaction burden and supporting interrupted work.
   checkers; scale acceptance measures 1,000-icon/10,000-icon layouts and
   1,000-unit wrapped overview under latency budgets.
 * Inter-process store locking with owner/PID liveness (no busy-spin, no
-  age-based theft), recovery-journal atomic multi-program/import commits,
+  age-based theft), phase-aware recovery-journal transactions (preparing →
+  apply → durable committed marker → cleanup; recovery rolls back preparing
+  and rolls forward committed; rename/delete/import use the same journal),
   immutable API/store boundaries including derived checks/layouts, 0700/0600
-  permissions, CSP/frame headers, SSE heartbeat/backpressure.
+  permissions, CSP/frame headers, SSE heartbeat/backpressure. Crash-phase
+  probes are covered in `tests/core.test.ts` and `verify.ts`.
 * Switchable workspace themes: **Minimal** (default warm paper), **Dark geek**
   (deep slate + cyan accents), **Follow system** (OS light/dark preference) and
   **High contrast**; persisted in the session. Applied from authoritative MDN
@@ -37,8 +40,15 @@ cognitive/interaction burden and supporting interrupted work.
   <https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-color-scheme>.
 * Two supported installation methods only: the curl installer and the
   precompiled Debian x86_64 binary (Node 26 Single Executable Application built
-  by `scripts/build-release.sh`, checksum-verified). No Node.js is required for
-  the binary.
+  by `scripts/build-release.sh`; self-extracting runtime with a SHA-256-verified
+  cache). Published at `https://github.com/WeAreFoolish/ORDAXIS`; the installer
+  verifies SHA256SUMS case-insensitively and fails closed. No Node.js is
+  required for the binary. `launch` retries nearby ports 7788–7817 when 7787 is
+  occupied; `serve` reports a clean error. Release builds are stripped,
+  deterministic, checked twice by `verify.ts`, and pinned by SHA-256/build id
+  in `release.json`; embedded Node/V8/ICU/OpenSSL notices are in
+  `THIRD_PARTY_NOTICES.md`. `--uninstall` removes the runtime and cache while
+  keeping project data.
 * Node.js **26** baseline for source development with runtime metadata, Unicode
   golden tests, pinned CI toolchain/lockfile and contract/docs gates.
 * Calm mode, Focus, Aa, notes/resume, interruption-safe active-time budget,
@@ -121,6 +131,24 @@ outcomes.
   qualitative themes; do not claim population efficacy from a small formative
   sample.
 
+## Dogfooding feedback triage (provenance-corrected)
+
+An external AllKnown dogfooding report against `v5.4.2` was reviewed in Audit
+Round 5. Its source/tests and AllKnown-side metrics are not present in this
+repository, so those claims remain **insufficient data**; its closing “no
+ORDAXIS defects” line is also corrected here because items #3/#4/#6/#7 are real
+limitations. ORDAXIS-side triage:
+
+| # | Feedback | Status / disposition |
+| - | - | - |
+| 1 | Unit/icon id regex diagnostics lacked examples | Fixed: W1/W2 diagnostics now include the expected pattern and examples. |
+| 2 | No builder/DSL; graph patching verbose | Documented `project.import`/`graph.patch` + `checkProgram` flow; a small builder SDK remains roadmap, not claimed. |
+| 3 | `core/get` returns `Any`; record field typos not static | Architectural limitation; record constructors/tests are the current guard; typed records are roadmap. |
+| 4 | `net/get` blocks embedding host up to 7 s | Documented in `MANUAL.md`/`docs/SEMANTICS.md`; async/worker host effects are roadmap, not claimed fixed. |
+| 5 | No clock/sort/filter/early-return; large icon counts | Determinism tradeoff and single-exit DRAKON decision documented; no casual language expansion. |
+| 6 | Derivative apps must import internal kernel paths | Roadmap: stable embedding/SDK export and app-MCP hook; not claimed for V5.4.2. |
+| 7 | No `core/remove-key`; `host/load` untyped | Roadmap/quick-win backlog; current guidance is stable keys with defaults, documented in `SEMANTICS`/`MANUAL`. |
+
 ## Not yet claimed / limits
 
 * No completed bipolar-participant study or comparative text-vs-visual
@@ -129,10 +157,18 @@ outcomes.
   of thousands of programs still need virtualized indexing and worker isolation.
 * A single long-running graph can still occupy the single Node process up to the
   active-time budget; Stop is observed between HTTP step chunks.
+* `net/get` uses a synchronous child fetch and blocks the embedding host event
+  loop up to 7 s per hop; embedded apps should run it in a worker/separate
+  process until async host effects exist (documented in `MANUAL.md` and
+  `docs/SEMANTICS.md`).
 * “Large-scale rewrite in a single day” remains a vision to validate on
   representative benchmark projects, not a guaranteed outcome.
-* The precompiled binary currently targets Debian GNU/Linux x86_64 only; the
-  GitHub repository/release URLs (`https://github.com/WeAreFoolish/ORDAXIS`) are
-  placeholders until the public repository and releases are published.
+* The precompiled binary currently targets Debian GNU/Linux x86_64 only (glibc
+  2.28+; built and verified on Debian sid/forky; Debian 12 is expected from its
+  glibc 2.36 but was not run in a separate clean container here). Public
+  installation uses `https://github.com/WeAreFoolish/ORDAXIS`; local release
+  mirror verification is automated, while the public GitHub asset download is
+  not timed in this environment. Hosted CI status is reported in the delivery
+  receipt rather than assumed.
 * An earlier search-engine demo was withdrawn after a failed delivery review;
   search is a separate workstream and is not claimed as an ORDAXIS deliverable.

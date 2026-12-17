@@ -11,6 +11,7 @@ import {
   type Program,
   type Unit,
   type Lang,
+  type I18n,
   argText,
   exprText,
   programHash,
@@ -57,7 +58,7 @@ export interface LayoutEdge {
 
 export interface LayoutResult {
   unit: string;
-  title: { en: string; zh: string };
+  title: I18n;
   lang: Lang;
   depth: number;
   hash: string;
@@ -1075,12 +1076,26 @@ function safeTy(s: string): string {
 }
 
 /** L0: the program as a call graph of units. */
+export interface OverviewUnit {
+  id: string;
+  title: I18n;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  icons: number;
+  entry: boolean;
+  component?: string;
+  componentTitle?: I18n;
+  missing?: boolean;
+}
+
 export interface Overview {
   id: string;
   hash: string;
-  title: { en: string; zh: string };
+  title: I18n;
   lang: Lang;
-  units: { id: string; title: { en: string; zh: string }; x: number; y: number; w: number; h: number; icons: number; entry: boolean; component?: string; componentTitle?: { en: string; zh: string }; missing?: boolean }[];
+  units: OverviewUnit[];
   edges: { from: string; to: string; points: [number, number][]; missing?: boolean }[];
   width: number;
   height: number;

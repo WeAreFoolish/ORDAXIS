@@ -1,5 +1,7 @@
 {
   "version": "5.4.2",
   "artifact": "ordaxis-linux-x64",
+  "sha256": "e6c6013157e00f973e0ca89bc933a3ed8d1b0e775a4d3a2d7cabee349cd17cb1",
+  "build": "70b5c233b0d1df22",
   "notes": "ORDAXIS V5.4.2 baseline: graph-native authoring, traceable optimization, project refactoring, scale-aware layout, calm bipolar-friendly workspace, switchable Minimal / Dark geek / System / High-contrast themes."
 }

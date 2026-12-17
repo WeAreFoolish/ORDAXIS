@@ -3,7 +3,7 @@
 # Supported user installation methods are strictly:
 #   1) this curl script
 #   2) the precompiled binary downloaded from releases
-# Repository URL below is a placeholder until the public repository/releases exist.
+# Repository URL for the public GitHub project and its releases.
 set -euo pipefail
 
 REPO_URL=${ORDAXIS_REPO_URL:-https://github.com/WeAreFoolish/ORDAXIS}
@@ -15,7 +15,9 @@ DESKTOP="$APPS_DIR/ordaxis.desktop"
 
 if [ "${1:-}" = "--uninstall" ] || [ "${1:-}" = "uninstall" ]; then
   rm -f "$BINARY" "$DESKTOP"
-  echo "ORDAXIS runtime removed. Your projects and notes were kept."
+  CACHE_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/ordaxis
+  rm -rf "$CACHE_DIR"
+  echo "ORDAXIS runtime and runtime cache removed. Your projects and notes were kept."
   exit 0
 fi
 
@@ -28,7 +30,7 @@ if [ "$ARCH" != "x86_64" ] && [ "$ARCH" != "amd64" ]; then
   echo "ORDAXIS precompiled binaries are currently built for x86_64 Debian (found $ARCH)." >&2
   exit 1
 fi
-for cmd in curl sha256sum install mktemp; do
+for cmd in curl sha256sum install mktemp awk grep tr head uname cat rm mkdir chmod; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "Missing required command: $cmd" >&2
     exit 1
@@ -41,14 +43,14 @@ ASSET_URL="${RELEASE_BASE%/}/ordaxis-linux-x64"
 SUM_URL="${RELEASE_BASE%/}/SHA256SUMS"
 if ! curl -fsSL --max-time 300 "$ASSET_URL" -o "$TMP/ordaxis-linux-x64"; then
   echo "Could not download the precompiled ORDAXIS binary from $ASSET_URL" >&2
-  echo "The repository URL ($REPO_URL) is a placeholder until releases are published; use the precompiled binary download instead." >&2
+  echo "Check your network/GitHub access, or download the precompiled binary directly from $REPO_URL/releases." >&2
   exit 1
 fi
 if ! curl -fsSL --max-time 60 "$SUM_URL" -o "$TMP/SHA256SUMS"; then
   echo "Could not download SHA256SUMS from $SUM_URL" >&2
   exit 1
 fi
-EXPECTED=$(awk '$2 == "ordaxis-linux-x64" { print $1 }' "$TMP/SHA256SUMS" | head -n 1)
+EXPECTED=$(awk 'tolower($2) == "ordaxis-linux-x64" { print tolower($1) }' "$TMP/SHA256SUMS" | head -n 1)
 if ! printf '%s' "$EXPECTED" | grep -qE '^[0-9a-fA-F]{64}$'; then
   echo "SHA256SUMS does not contain a valid hash for ordaxis-linux-x64; refusing to install." >&2
   exit 1

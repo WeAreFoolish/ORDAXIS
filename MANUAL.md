@@ -348,12 +348,13 @@ Find the symptom; do only the small action beside it.
 | What you see | What to do |
 | - | - |
 | `command not found` | Use the full path `~/.local/bin/ordaxis launch`, or add `~/.local/bin` to your PATH. For a directly downloaded binary use `./ordaxis-linux-x64 launch`. |
-| `EADDRINUSE` or “address already in use” | The app is already running. Open `http://127.0.0.1:7787`. Or stop the old Terminal with **Ctrl+C** and restart. |
+| “port 7787 is already in use” | `launch` automatically tries nearby ports 7788–7817 and prints the workspace address it chose; open that address. `serve --port` reports the conflict without a stack trace—choose another `--port` or stop the old process. |
 | The browser page is blank | Wait three seconds and reload. Check that the Terminal still shows “ready”. |
 | I closed the Terminal | Start the workspace again. The programs and notes are on disk. |
 | I want to undo an edit | Open **History** in the Inspector and press **Revert** on an earlier revision. |
 | The drawing is too dense | Press **L1**, then **Focus**. The whole shape fits. |
 | I have to stop right now | Type one line in **Where I stopped**, press **Save note**, close the tab. You can continue later. |
+| A network program freezes the app briefly | `net/get` is synchronous and can block the process up to about 7 seconds per hop; wait for it to finish or run network programs separately. |
 
 **One rule:** do not delete folders by hand. The app has safe ways to revert
 revisions and reset stored state. Deleting a data folder destroys notes and revisions.
@@ -430,8 +431,12 @@ if downloaded directly).
 | `ordaxis rename ID --new-id NEW` | Rename a program while preserving history |
 | `ordaxis doctor` | Check Debian/runtime environment and warn about old installs |
 
-Uninstall the runtime (projects/notes are kept):
+Uninstall the runtime and verified runtime cache (projects/notes are kept):
 `curl -fsSL https://github.com/WeAreFoolish/ORDAXIS/raw/main/install.sh | bash -s -- --uninstall`.
+`launch` retries ports 7788–7817 when 7787 is occupied; the binary unpacks into
+`~/.cache/ordaxis/<version>-<build>/` with 0700/0600 permissions, verifies every
+extracted file's SHA-256 on startup and re-extracts a tampered/incomplete cache.
+See `THIRD_PARTY_NOTICES.md` for embedded Node.js/V8/ICU/OpenSSL notices.
 
 **Keyboard in the workspace**
 

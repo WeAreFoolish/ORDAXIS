@@ -434,6 +434,10 @@ async function main(): Promise<void> {
     await page.evalJs("(()=>{const b=[...document.querySelectorAll('#inspector button')].find(x=>x.textContent.includes('Run the checks')); if(b) b.click(); return !!b;})()");
     await page.waitFor("document.querySelector('#inspector').textContent.includes('All checks passed')", 12000);
     add("exercise-ui", blankL1 === 1 && chosen === true, "blank visible at L1, filled; int/add is the primary operator; 3 checks passed");
+    // The zero-coding onboarding guide quotes this exact picker label.
+    await page.evalJs("(()=>{const sels=[...document.querySelectorAll('#inspector select')]; const s=sels.find(x=>[...x.options].some(o=>o.value==='int/add')); return true;})()");
+    const onboardingOpt = await page.evalJs("(()=>{const opts=[...document.querySelectorAll('#inspector option')]; const o=opts.find(x=>x.value==='int/add'); return o?o.textContent:'';})()");
+    add("onboarding-label", typeof onboardingOpt === "string" && onboardingOpt.includes("add · int/add"), `picker shows actual step-5 label: ${String(onboardingOpt)}`);
 
     // interruption: note and position survive a reload
     await page.evalJs("(()=>{const n=document.querySelector('#pauseNote'); n.value='smoke note · inner loop next'; n.dispatchEvent(new Event('blur',{bubbles:true})); const b=document.querySelector('#saveNote'); b.click(); return true;})()");

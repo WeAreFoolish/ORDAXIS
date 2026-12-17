@@ -77,12 +77,13 @@ async function main(): Promise<void> {
   const docsCheck = sh(process.execPath, ["scripts/check-docs.ts"]);
   add("docs-consistency", "documentation claims, install policy, theme hooks, privacy mappings, governance files and client/server contracts are consistent", docsCheck.status === 0 && docsCheck.out.includes("docs consistency clean") && docsCheck.out.includes("contracts clean"), docsCheck.status === 0 ? docsCheck.out.trim() : docsCheck.out.slice(-400));
 
-  const gitState = sh("git", ["status", "--porcelain"]);
+  const isJj = fs.existsSync(path.join(ROOT, ".jj"));
+  const vcsState = isJj ? sh("jj", ["diff", "--summary"]) : sh("git", ["status", "--porcelain"]);
   add(
-    "git-clean",
-    "the release tree is clean (no unstaged, staged or untracked changes)",
-    gitState.status === 0 && gitState.out.trim() === "",
-    gitState.status === 0 ? (gitState.out.trim() ? gitState.out.trim().split("\n").slice(0, 6).join(" · ") : "working tree clean") : gitState.out.slice(-200),
+    "vcs-clean",
+    "the release tree is clean in jj (or git in a CI checkout)",
+    vcsState.status === 0 && vcsState.out.trim() === "",
+    vcsState.status === 0 ? (vcsState.out.trim() ? vcsState.out.trim().split("\n").slice(0, 6).join(" · ") : `${isJj ? "jj" : "git"} working copy clean`) : vcsState.out.slice(-200),
   );
 
   const tests = sh(process.execPath, ["--test", "tests/core.test.ts"]);
@@ -525,23 +526,98 @@ async function main(): Promise<void> {
   );
   fs.rmSync(mcpDir, { recursive: true, force: true });
 
+  // Occupied port: launch falls back to a nearby free port; serve fails cleanly.
+  {
+    const blockerPort = 8700 + Math.floor(Math.random() * 100);
+    const blockerCode = `import http from "node:http"; const s=http.createServer((q,r)=>{r.writeHead(200);r.end("busy")}); s.listen(${blockerPort},"127.0.0.1");`;
+    const blocker = spawn(process.execPath, ["--input-type=module", "-e", blockerCode], { cwd: ROOT, stdio: "ignore" });
+    const portDir = fs.mkdtempSync(path.join(os.tmpdir(), "ordaxis-port-"));
+    let fallbackUrl = "";
+    let serveStatus: number | null = 1;
+    let serveOut = "";
+    let launchStatus = 1;
+    try {
+      for (let i = 0; i < 50; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        try { const res = await fetch(`http://127.0.0.1:${blockerPort}/`); if (res.ok) break; } catch { /* wait */ }
+      }
+      const launch = spawn(process.execPath, ["--no-warnings", "src/main.ts", "launch", "--port", String(blockerPort), "--data", portDir], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
+      let out = "";
+      let launchDone = false;
+      launch.on("close", () => { launchDone = true; });
+      launch.stdout.on("data", (d: Uint8Array) => { out += new TextDecoder().decode(d); });
+      for (let i = 0; i < 80; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        const m = /workspace\s+(http:\/\/127\.0\.0\.1:\d+)/.exec(out);
+        if (m) { fallbackUrl = m[1] ?? ""; break; }
+        if (launchDone) break;
+      }
+      launchStatus = launchDone ? 1 : 0;
+      try { launch.kill("SIGTERM"); } catch { /* gone */ }
+      const serve = spawnSync(process.execPath, ["--no-warnings", "src/main.ts", "serve", "--port", String(blockerPort), "--data", portDir], { cwd: ROOT, encoding: "utf8", timeout: 5000 });
+      serveStatus = serve.status;
+      serveOut = (serve.stdout ?? "") + (serve.stderr ?? "");
+      const actualPort = /:(\d+)$/.exec(fallbackUrl)?.[1] ?? "";
+      const fallbackPort = Number(actualPort);
+      const fallbackOk = launchStatus === 0 && fallbackUrl !== "" && fallbackPort > blockerPort && fallbackPort <= blockerPort + 30;
+      const serveOk = serveStatus !== 0 && serveOut.includes("already in use") && !serveOut.includes("EADDRINUSE\n");
+      add("port-fallback", "launch retries a nearby free port when the default port is occupied; serve reports a clean error", fallbackOk && serveOk, fallbackOk && serveOk ? `busy ${blockerPort} -> launch chose ${fallbackUrl} · serve exited ${serveStatus} cleanly` : `launch ${launchStatus} url=${fallbackUrl} · serve ${serveStatus} ${serveOut.slice(-120)}`);
+    } finally {
+      try { blocker.kill("SIGKILL"); } catch { /* gone */ }
+      fs.rmSync(portDir, { recursive: true, force: true });
+    }
+  }
+
   // Precompiled binary: build hermetically into temp, run CLI/doctor/serve.
   const relOut = fs.mkdtempSync(path.join(os.tmpdir(), "ordaxis-release-"));
+  const relOut2 = fs.mkdtempSync(path.join(os.tmpdir(), "ordaxis-release2-"));
   const binHome = fs.mkdtempSync(path.join(os.tmpdir(), "ordaxis-bin-home-"));
   const binaryPath = path.join(relOut, "ordaxis-linux-x64");
   let binaryOk = false;
   let binaryDetail = "";
+  let reproducibleOk = false;
+  let reproducibleDetail = "";
+  let cacheOk = false;
+  let cacheDetail = "";
+  let releaseMeta: { sha256?: string; build?: string } = {};
+  try { releaseMeta = JSON.parse(fs.readFileSync(path.join(ROOT, "release.json"), "utf8")) as { sha256?: string; build?: string }; } catch { /* missing */ }
   try {
     const buildEnv = { ...process.env, ORDAXIS_RELEASE_OUT: relOut };
     const rb = spawnSync("bash", ["scripts/build-release.sh"], { cwd: ROOT, encoding: "utf8", env: buildEnv });
+    const rb2 = spawnSync("bash", ["scripts/build-release.sh"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, ORDAXIS_RELEASE_OUT: relOut2 } });
     const binExists = fs.existsSync(binaryPath);
+    const bin2Exists = fs.existsSync(path.join(relOut2, "ordaxis-linux-x64"));
     const sumFile = path.join(relOut, "SHA256SUMS");
     const sums = fs.existsSync(sumFile) ? fs.readFileSync(sumFile, "utf8").trim() : "";
     const expected = /^([0-9a-f]{64})\s+ordaxis-linux-x64$/m.exec(sums)?.[1] ?? "";
     const actual = binExists ? createHash("sha256").update(fs.readFileSync(binaryPath)).digest("hex") : "";
+    const actual2 = bin2Exists ? createHash("sha256").update(fs.readFileSync(path.join(relOut2, "ordaxis-linux-x64"))).digest("hex") : "";
+    const buildId = /build ([0-9a-f]{16})/.exec(rb.stdout ?? "")?.[1] ?? "";
+    const fileOut = binExists ? (spawnSync("file", [binaryPath], { encoding: "utf8" }).stdout ?? "") : "";
     const binEnv = { ...process.env, HOME: binHome, XDG_CACHE_HOME: path.join(binHome, "cache") };
     const help = binExists ? spawnSync(binaryPath, ["--help"], { cwd: ROOT, encoding: "utf8", env: binEnv }) : null;
     const doc = binExists ? spawnSync(binaryPath, ["doctor"], { cwd: ROOT, encoding: "utf8", env: binEnv }) : null;
+    // Cache integrity: a tampered cached file must be detected and re-extracted.
+    let tamperOk = false;
+    let cacheRoot = "";
+    try {
+      const cacheBase = path.join(binHome, "cache", "ordaxis");
+      const dirs = fs.existsSync(cacheBase) ? fs.readdirSync(cacheBase).filter((x) => !x.startsWith(".")) : [];
+      cacheRoot = dirs.length === 1 ? path.join(cacheBase, dirs[0] as string) : "";
+      const cachedPkg = path.join(cacheRoot, "package.json");
+      if (cacheRoot && fs.existsSync(cachedPkg)) {
+        const modeDir = fs.statSync(cacheRoot).mode & 0o777;
+        const modeFile = fs.statSync(cachedPkg).mode & 0o777;
+        const orig = fs.readFileSync(cachedPkg, "utf8");
+        const tampered = orig.replace(`"version": "${VERSION}"`, '"version": "9.9.9"');
+        fs.writeFileSync(cachedPkg, tampered);
+        const after = spawnSync(binaryPath, ["--help"], { cwd: ROOT, encoding: "utf8", env: binEnv });
+        const restored = fs.readFileSync(cachedPkg, "utf8");
+        tamperOk = (after.stdout ?? "").includes(`ORDAXIS ${VERSION}`) && !(after.stdout ?? "").includes("9.9.9") && restored === orig && modeDir === 0o700 && modeFile === 0o600;
+        cacheDetail = tamperOk ? "tampered package.json detected and re-extracted · cache 0700/0600" : `tamper output ${(after.stdout ?? "").split("\n")[0]} mode ${modeDir.toString(8)}/${modeFile.toString(8)}`;
+      } else cacheDetail = "cache root/package missing";
+    } catch (e) { cacheDetail = (e as Error).message; }
+    cacheOk = tamperOk;
     const binPort = 8450 + Math.floor(Math.random() * 30);
     const binData = path.join(binHome, "serve");
     const srv = binExists ? spawn(binaryPath, ["serve", "--port", String(binPort), "--data", binData], { cwd: ROOT, env: binEnv, stdio: ["ignore", "ignore", "ignore"] }) : null;
@@ -566,14 +642,21 @@ async function main(): Promise<void> {
       } catch { /* details below */ }
     }
     if (srv) { try { srv.kill("SIGTERM"); } catch { /* gone */ } }
-    binaryOk = rb.status === 0 && binExists && fs.statSync(binaryPath).size > 1_000_000 && expected.length === 64 && expected === actual && help?.status === 0 && (help.stdout ?? "").includes("ORDAXIS") && (help.stdout ?? "").includes("launch") && doc?.status === 0 && (doc.stdout ?? "").includes("ORDAXIS is ready") && up && indexOk && cssOk;
+    binaryOk = rb.status === 0 && binExists && fs.statSync(binaryPath).size > 1_000_000 && expected.length === 64 && expected === actual && help?.status === 0 && (help.stdout ?? "").includes("ORDAXIS") && (help.stdout ?? "").includes("launch") && doc?.status === 0 && (doc.stdout ?? "").includes("ORDAXIS is ready") && up && indexOk && cssOk && fileOut.includes("stripped");
     binaryDetail = binaryOk
-      ? `SEA binary ${(fs.statSync(binaryPath).size / 1048576).toFixed(0)} MB · sha256 ${actual.slice(0, 12)}… · CLI help/doctor/serve + theme assets OK`
-      : `build ${rb.status} · exists ${binExists} · sha ${expected.slice(0, 8) || "?"}/${actual.slice(0, 8) || "?"} · help ${help?.status} · doctor ${doc?.status} · serve ${up} · index ${indexOk} · css ${cssOk} ${(rb.stdout + rb.stderr).slice(-160)}`;
+      ? `SEA binary ${(fs.statSync(binaryPath).size / 1048576).toFixed(0)} MB · stripped · build ${buildId} · sha256 ${actual.slice(0, 12)}… · CLI help/doctor/serve + theme assets OK`
+      : `build ${rb.status} · exists ${binExists} · sha ${expected.slice(0, 8) || "?"}/${actual.slice(0, 8) || "?"} · stripped ${fileOut.includes("stripped")} · help ${help?.status} · doctor ${doc?.status} · serve ${up} · index ${indexOk} · css ${cssOk} ${(rb.stdout + rb.stderr).slice(-160)}`;
+    reproducibleOk = rb.status === 0 && rb2.status === 0 && actual.length === 64 && actual === actual2 && releaseMeta.sha256 === actual && releaseMeta.build === buildId && buildId.length === 16;
+    reproducibleDetail = reproducibleOk
+      ? `two clean builds match · pinned release.json sha256 ${actual.slice(0, 12)}… build ${buildId}`
+      : `build1 ${actual.slice(0, 8)} build2 ${actual2.slice(0, 8)} pin ${String(releaseMeta.sha256).slice(0, 8)}/${String(releaseMeta.build)} (computed ${buildId})`;
   } finally {
     fs.rmSync(binHome, { recursive: true, force: true });
+    fs.rmSync(relOut2, { recursive: true, force: true });
   }
-  add("release-binary", "the precompiled Node 26 SEA binary builds from the tree, checksums, runs CLI/doctor/serve and ships theme assets", binaryOk, binaryDetail);
+  add("release-binary", "the precompiled Node 26 SEA binary builds stripped from the tree, runs CLI/doctor/serve and ships theme assets", binaryOk, binaryDetail);
+  add("reproducible", "two clean SEA builds are byte-identical and match the pinned release.json checksum and build id", reproducibleOk, reproducibleDetail);
+  add("cache-integrity", "the binary verifies its extracted cache hashes/permissions and re-extracts tampered files", cacheOk, cacheDetail);
 
   // Curl installer: local release mirror with checksum, install/uninstall, fail-closed mismatch.
   const fakeRepo = fs.mkdtempSync(path.join(os.tmpdir(), "ordaxis-repo-"));
@@ -606,21 +689,28 @@ async function main(): Promise<void> {
       ? spawnSync(installedCli, ["--help"], { cwd: ROOT, encoding: "utf8", env: { ...env, HOME: instHome, XDG_CACHE_HOME: path.join(instHome, "cache") } })
       : null;
     const installedOk = inst.status === 0 && fs.existsSync(installedCli) && (fs.statSync(installedCli).mode & 0o111) !== 0 && fs.existsSync(installedDesktop) && desktopText.includes("launch") && installedHelp?.status === 0 && (installedHelp.stdout ?? "").includes("ORDAXIS");
+    fs.mkdirSync(path.join(instHome, ".cache", "ordaxis", "old-build"), { recursive: true });
     const uninst = spawnSync("bash", ["install.sh", "--uninstall"], { cwd: ROOT, encoding: "utf8", env });
-    const uninstOk = uninst.status === 0 && !fs.existsSync(installedCli) && !fs.existsSync(installedDesktop) && fs.existsSync(path.join(instHome, ".local", "share", "ordaxis", "keep.txt"));
+    const uninstOk = uninst.status === 0 && !fs.existsSync(installedCli) && !fs.existsSync(installedDesktop) && !fs.existsSync(path.join(instHome, ".cache", "ordaxis")) && fs.existsSync(path.join(instHome, ".local", "share", "ordaxis", "keep.txt"));
     // Checksum mismatch must fail closed and leave no binary installed.
+    const upperSums = fs.readFileSync(path.join(dl, "SHA256SUMS"), "utf8").toUpperCase();
+    fs.writeFileSync(path.join(dl, "SHA256SUMS"), upperSums);
+    const upperHome = fs.mkdtempSync(path.join(os.tmpdir(), "ordaxis-upper-home-"));
+    const upper = spawnSync("bash", ["install.sh"], { cwd: ROOT, encoding: "utf8", env: { ...env, HOME: upperHome } });
+    const upperOk = upper.status === 0 && fs.existsSync(path.join(upperHome, ".local", "bin", "ordaxis"));
+    fs.rmSync(upperHome, { recursive: true, force: true });
     fs.writeFileSync(path.join(dl, "SHA256SUMS"), "0".repeat(64) + "  ordaxis-linux-x64\n");
     const badEnv = { ...env, HOME: badHome };
     const bad = spawnSync("bash", ["install.sh"], { cwd: ROOT, encoding: "utf8", env: badEnv });
     const badOk = bad.status !== 0 && !fs.existsSync(path.join(badHome, ".local", "bin", "ordaxis"));
-    const installOk = installedOk && uninstOk && badOk;
+    const installOk = installedOk && uninstOk && upperOk && badOk;
     add(
       "install",
-      "the curl installer verifies SHA-256, installs the precompiled binary + desktop entry, uninstalls without touching user data, and fails closed on checksum mismatch",
+      "the curl installer verifies SHA-256 case-insensitively, installs binary + desktop entry, uninstalls runtime + cache while keeping data, and fails closed on mismatch",
       installOk,
       installOk
-        ? "local release mirror · checksum verified · binary + menu entry installed · --uninstall removed runtime, kept data · bad checksum refused"
-        : `install ${inst.status} (${(inst.stdout + inst.stderr).slice(-120)}) · installed ${installedOk} · uninstall ${uninst.status} ${uninstOk} · bad ${bad.status} ${badOk}`,
+        ? "local release mirror · lowercase/uppercase checksum accepted · binary + menu entry installed · --uninstall removed runtime + cache, kept data · bad checksum refused"
+        : `install ${inst.status} (${(inst.stdout + inst.stderr).slice(-120)}) · installed ${installedOk} · uninstall ${uninst.status} ${uninstOk} · upper ${upper.status} ${upperOk} · bad ${bad.status} ${badOk}`,
     );
   } finally {
     fs.rmSync(fakeRepo, { recursive: true, force: true });
@@ -633,7 +723,7 @@ async function main(): Promise<void> {
   const distAfter = fs.existsSync(distDir) ? fs.readdirSync(distDir).sort().map((f) => f + ":" + fs.statSync(path.join(distDir, f)).size).join(",") : "";
   const hermeticOk = releaseBefore === releaseAfter && distBefore === distAfter;
   add("hermetic", "acceptance verification does not mutate tracked release artifacts", hermeticOk, hermeticOk ? "release.json and dist/ unchanged by verify" : "release.json or dist/ changed during verify");
-  const tree = ["README.md", "MANUAL.md", "MANUAL.zh.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "docs/ONBOARDING.md", "docs/SEMANTICS.md", "docs/ACCEPTANCE.md", "docs/VISION.md", "docs/PRIVACY.md", "docs/ARCHITECTURE.md", "docs/MCP.md", `docs/${SPEC_FILE}`, "install.sh", "scripts/build-release.sh", "release.json", "package-lock.json", ".github/workflows/ci.yml"];
+  const tree = ["README.md", "MANUAL.md", "MANUAL.zh.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "docs/ONBOARDING.md", "docs/SEMANTICS.md", "docs/ACCEPTANCE.md", "docs/VISION.md", "docs/PRIVACY.md", "docs/ARCHITECTURE.md", "docs/MCP.md", `docs/${SPEC_FILE}`, "install.sh", "scripts/build-release.sh", "release.json", "package-lock.json", ".github/workflows/ci.yml"];
   const missing = tree.filter((f) => !fs.existsSync(path.join(ROOT, f)));
   add("deliverables", "every required release deliverable exists", missing.length === 0, missing.length ? `missing: ${missing.join(", ")}` : `${tree.length} deliverable files present`);
   const passed = items.filter((i) => i.pass).length;

@@ -1,5 +1,22 @@
 # Changelog
 
+## 5.4.2 — 2026 (Round 6)
+- Round 6 audit fixes: phase-aware recovery journal (preparing → apply →
+  committed → cleanup; roll-forward committed, rollback preparing; rename/delete
+  journaled; durable fsync journal writes; crash-phase tests), reproducible
+  stripped Node 26 SEA release (strip runtime before injection, fixed staging
+  path, per-file SHA-256 cache manifest, verified cache re-extraction and
+  0700/0600 modes, old-cache cleanup, uninstall removes cache + case-insensitive
+  checksum, pinned sha256/build in `release.json`, `THIRD_PARTY_NOTICES.md`),
+  clean `EADDRINUSE` handling with launch port fallback 7787–7817, onboarding
+  quote fixed to `add · int/add` + label UI test, type-level contract gate
+  (11 interfaces incl. nested shapes), stronger verify/CI failure probes.
+- Migrated VCS from Git to Jujutsu (jj) with Git backend pushed to GitHub.
+- Added the 90-second ORDAXIS promo film production (attributed to Shenfeng Lab)
+  under `Marketing collateral​/ORDAXIS-Promo/`.
+- Open-source preparation: entropy/self-audit pass, GitHub push, GitHub release
+  with precompiled binary + SHA256SUMS + notices.
+
 ## 5.4.2 — 2026
 - Round 5 UI/UX + housekeeping: switchable themes (Minimal default, Dark geek
   dark-mode aesthetic, Follow system, High contrast) persisted in session and

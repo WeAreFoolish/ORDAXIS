@@ -150,7 +150,16 @@ function pidAlive(pid: number): boolean {
 
 type JournalOp =
   | { kind: "dir"; oldDir: string; stageDir: string; backupDir: string; hadOld: boolean }
-  | { kind: "file"; dest: string; tmp: string; backup: string; hadOld: boolean };
+  | { kind: "file"; dest: string; tmp: string; backup: string; hadOld: boolean }
+  | { kind: "move"; from: string; to: string }
+  | { kind: "retire"; from: string; to: string };
+
+type JournalPhase = "preparing" | "committed";
+interface JournalDoc {
+  format: "ordaxis/journal@1";
+  phase: JournalPhase;
+  ops: JournalOp[];
+}
 
 interface CacheEntry {
   rec: GraphRecord;
@@ -309,8 +318,35 @@ export class Store {
     return path.join(this.dir, "staging", "journal.json");
   }
 
-  private writeJournal(ops: JournalOp[]): void {
-    this.writeJson(this.journalFile(), ops);
+  private syncDir(dir: string): void {
+    try {
+      const fd = fs.openSync(dir, "r");
+      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    } catch {
+      /* best effort on filesystems without directory fsync */
+    }
+  }
+
+  /** Write a durable journal file: fsync the temp file, atomic rename, fsync the parent directory. */
+  private writeJournal(ops: JournalOp[], phase: JournalPhase): void {
+    const file = this.journalFile();
+    const doc: JournalDoc = { format: "ordaxis/journal@1", phase, ops };
+    this.writeJson(file, doc);
+  }
+
+  private readJournal(): JournalDoc | null {
+    const file = this.journalFile();
+    if (!fs.existsSync(file)) return null;
+    const raw = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
+    if (Array.isArray(raw)) {
+      // Journals written before the committed phase existed: treat as preparing.
+      return { format: "ordaxis/journal@1", phase: "preparing", ops: raw as JournalOp[] };
+    }
+    if (!raw || typeof raw !== "object") return null;
+    const d = raw as Record<string, unknown>;
+    const phase = d.phase === "committed" ? "committed" : "preparing";
+    if (!Array.isArray(d.ops)) return null;
+    return { format: "ordaxis/journal@1", phase, ops: d.ops as JournalOp[] };
   }
 
   private applyJournal(ops: JournalOp[]): void {
@@ -322,13 +358,24 @@ export class Store {
         fs.mkdirSync(path.dirname(oldDir), { recursive: true, mode: 448 });
         if (op.hadOld && fs.existsSync(oldDir)) fs.renameSync(oldDir, backupDir);
         if (fs.existsSync(stageDir)) fs.renameSync(stageDir, oldDir);
-      } else {
+        this.syncDir(path.dirname(oldDir));
+        this.syncDir(path.dirname(backupDir));
+      } else if (op.kind === "file") {
         const dest = this.absInStore(op.dest);
         const tmp = this.absInStore(op.tmp);
         const backup = this.absInStore(op.backup);
         fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 448 });
         if (op.hadOld && fs.existsSync(dest)) fs.renameSync(dest, backup);
         if (fs.existsSync(tmp)) fs.renameSync(tmp, dest);
+        this.syncDir(path.dirname(dest));
+        this.syncDir(path.dirname(backup));
+      } else {
+        const from = this.absInStore(op.from);
+        const to = this.absInStore(op.to);
+        fs.mkdirSync(path.dirname(to), { recursive: true, mode: 448 });
+        if (fs.existsSync(from)) fs.renameSync(from, to);
+        this.syncDir(path.dirname(from));
+        this.syncDir(path.dirname(to));
       }
     }
   }
@@ -347,7 +394,8 @@ export class Store {
             fs.rmSync(oldDir, { recursive: true, force: true });
           }
           if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true });
-        } else {
+          this.syncDir(path.dirname(oldDir));
+        } else if (op.kind === "file") {
           const dest = this.absInStore(op.dest);
           const tmp = this.absInStore(op.tmp);
           const backup = this.absInStore(op.backup);
@@ -358,44 +406,93 @@ export class Store {
             fs.rmSync(dest, { force: true });
           }
           if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+          this.syncDir(path.dirname(dest));
+        } else {
+          const from = this.absInStore(op.from);
+          const to = this.absInStore(op.to);
+          if (fs.existsSync(to) && !fs.existsSync(from)) {
+            fs.mkdirSync(path.dirname(from), { recursive: true, mode: 448 });
+            fs.renameSync(to, from);
+            this.syncDir(path.dirname(from));
+            this.syncDir(path.dirname(to));
+          }
         }
       } catch {
-        /* best effort per operation */
+        /* best effort per operation; recovery is idempotent */
       }
     }
   }
 
   private finishJournal(ops: JournalOp[]): void {
     for (const op of ops) {
-      const paths = op.kind === "dir" ? [op.stageDir, op.backupDir] : [op.tmp, op.backup];
+      const paths =
+        op.kind === "dir" ? [op.stageDir, op.backupDir] :
+        op.kind === "file" ? [op.tmp, op.backup] :
+        op.kind === "retire" ? [op.to] : [];
       for (const rel of paths) {
         try {
           const abs = this.absInStore(rel);
           if (fs.existsSync(abs)) fs.rmSync(abs, { recursive: true, force: true });
         } catch {
-          /* best effort */
+          /* best effort; committed state is already durable */
         }
       }
     }
     try {
       fs.rmSync(this.journalFile(), { force: true });
+      this.syncDir(path.dirname(this.journalFile()));
     } catch {
       /* best effort */
     }
+  }
+
+  /** Commit a staged journal transaction: preparing -> apply -> durable committed -> cleanup. */
+  private commitJournal(ops: JournalOp[]): void {
+    if (ops.length === 0) return;
+    this.writeJournal(ops, "preparing");
+    try {
+      this.applyJournal(ops);
+    } catch (e) {
+      this.abortJournal(ops);
+      throw e;
+    }
+    try {
+      this.writeJournal(ops, "committed");
+    } catch (e) {
+      let phase: JournalPhase | null = null;
+      try { phase = this.readJournal()?.phase ?? null; } catch { /* treat as preparing */ }
+      if (phase !== "committed") {
+        this.abortJournal(ops);
+        throw e;
+      }
+      // The committed marker reached disk despite a post-rename fsync error:
+      // the transaction is committed; cleanup is safe to finish.
+    }
+    this.finishJournal(ops);
+  }
+
+  private abortJournal(ops: JournalOp[]): void {
+    this.rollbackJournal(ops);
+    this.finishJournal(ops);
   }
 
   private recoverPendingJournal(): void {
     const file = this.journalFile();
     if (!fs.existsSync(file)) return;
     try {
-      const raw = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
-      if (!Array.isArray(raw)) {
+      const doc = this.readJournal();
+      if (!doc) {
         fs.rmSync(file, { force: true });
         return;
       }
-      const ops = raw as JournalOp[];
-      this.rollbackJournal(ops);
-      this.finishJournal(ops);
+      if (doc.phase === "committed") {
+        // All operations were applied before the committed marker: roll forward
+        // (cleanup only), never restore old backups over committed data.
+        this.finishJournal(doc.ops);
+      } else {
+        this.rollbackJournal(doc.ops);
+        this.finishJournal(doc.ops);
+      }
     } catch {
       try { fs.rmSync(file, { force: true }); } catch { /* ignore */ }
     }
@@ -765,12 +862,9 @@ export class Store {
             hadOld: fs.existsSync(oldDir),
           });
         }
-        this.writeJournal(ops);
-        this.applyJournal(ops);
-        this.finishJournal(ops);
+        this.commitJournal(ops);
         for (const st of changedStages) this.cache.delete(st.req.id);
       } catch (e) {
-        this.rollbackJournal(ops);
         this.finishJournal(ops);
         for (const st of changedStages) this.cache.delete(st.req.id);
         throw e;
@@ -840,29 +934,26 @@ export class Store {
     };
     const entries = [...revs.map((r) => r.entry), nextEntry].sort((a, b) => a.rev - b.rev);
     const stagingRoot = path.join(this.dir, "staging");
-    fs.mkdirSync(stagingRoot, { recursive: true });
+    fs.mkdirSync(stagingRoot, { recursive: true, mode: 448 });
     const suffix = tempSuffix();
-    const stageDir = path.join(stagingRoot, `rename-${newId}-${suffix}`);
-    const backupDir = path.join(stagingRoot, `rename-${newId}-old-${suffix}`);
+    const stageDir = path.join(stagingRoot, `rename-new-${newId}-${suffix}`);
+    const oldBackup = path.join(stagingRoot, `rename-old-${id}-${suffix}`);
+    const newBackup = path.join(stagingRoot, `rename-old-${newId}-${suffix}`);
     const newDir = this.programDir(newId);
+    const ops: JournalOp[] = [
+      { kind: "retire", from: this.relInStore(dir), to: this.relInStore(oldBackup) },
+      { kind: "dir", oldDir: this.relInStore(newDir), stageDir: this.relInStore(stageDir), backupDir: this.relInStore(newBackup), hadOld: false },
+    ];
     try {
-      fs.mkdirSync(path.join(stageDir, "rev"), { recursive: true });
+      fs.mkdirSync(path.join(stageDir, "rev"), { recursive: true, mode: 448 });
       for (const rv of revs) this.writeJson(path.join(stageDir, "rev", String(rv.entry.rev).padStart(4, "0") + ".json"), rv.program);
       this.writeJson(path.join(stageDir, "rev", String(nextRev).padStart(4, "0") + ".json"), nextProgram);
       this.writeJson(path.join(stageDir, "head.json"), nextProgram);
       this.writeLog(path.join(stageDir, "log.jsonl"), entries);
-      fs.mkdirSync(path.dirname(newDir), { recursive: true });
-      if (fs.existsSync(dir)) fs.renameSync(dir, backupDir);
-      try {
-        fs.renameSync(stageDir, newDir);
-      } catch (e) {
-        if (fs.existsSync(backupDir) && !fs.existsSync(dir)) fs.renameSync(backupDir, dir);
-        throw e;
-      }
-      if (fs.existsSync(backupDir)) fs.rmSync(backupDir, { recursive: true, force: true });
-    } finally {
-      if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true });
-      if (fs.existsSync(backupDir) && fs.existsSync(newDir)) fs.rmSync(backupDir, { recursive: true, force: true });
+      this.commitJournal(ops);
+    } catch (e) {
+      this.finishJournal(ops);
+      throw e;
     }
     this.cache.delete(id);
     this.cache.delete(newId);
@@ -933,22 +1024,21 @@ export class Store {
       const rec = this.rawGet(id);
       if (!rec) throw new Error("no such program: " + id);
       const dir = this.programDir(id);
+      const stagingRoot = path.join(this.dir, "staging");
+      fs.mkdirSync(stagingRoot, { recursive: true, mode: 448 });
+      const ops: JournalOp[] = [];
       let trashed: string | null = null;
       if (opts.trash === true) {
         const trashRoot = path.join(this.dir, "trash");
         fs.mkdirSync(trashRoot, { recursive: true, mode: 448 });
         const stamp = new Date().toISOString().replace(/[:.]/g, "-") + "-" + process.pid + "-" + tempSuffix();
         const dest = path.join(trashRoot, `${id}-${stamp}`);
-        fs.renameSync(dir, dest);
+        ops.push({ kind: "move", from: this.relInStore(dir), to: this.relInStore(dest) });
         trashed = dest;
       } else {
-        const stagingRoot = path.join(this.dir, "staging");
-        fs.mkdirSync(stagingRoot, { recursive: true, mode: 448 });
         const dest = path.join(stagingRoot, `deleted-${id}-${tempSuffix()}`);
-        fs.renameSync(dir, dest);
-        fs.rmSync(dest, { recursive: true, force: true });
+        ops.push({ kind: "retire", from: this.relInStore(dir), to: this.relInStore(dest) });
       }
-      this.cache.delete(id);
       let sessionCleared = false;
       const sf = path.join(this.dir, "session.json");
       if (fs.existsSync(sf)) {
@@ -968,13 +1058,23 @@ export class Store {
             changed = true;
           }
           if (changed) {
-            this.writeJson(sf, raw);
+            const tmp = path.join(stagingRoot, `session-new-${tempSuffix()}.json`);
+            const backup = path.join(stagingRoot, `session-old-${tempSuffix()}.json`);
+            this.writeJson(tmp, raw);
+            ops.push({ kind: "file", dest: this.relInStore(sf), tmp: this.relInStore(tmp), backup: this.relInStore(backup), hadOld: true });
             sessionCleared = true;
           }
         } catch {
           /* session remains sanitized on read because the program is gone */
         }
       }
+      try {
+        this.commitJournal(ops);
+      } catch (e) {
+        this.finishJournal(ops);
+        throw e;
+      }
+      this.cache.delete(id);
       return { id, trashed, sessionCleared };
     });
   }
@@ -1257,12 +1357,9 @@ export class Store {
         backup: this.relInStore(infoBackup),
         hadOld: fs.existsSync(path.join(this.dir, "project.json")),
       });
-      this.writeJournal(ops);
-      this.applyJournal(ops);
-      this.finishJournal(ops);
+      this.commitJournal(ops);
       for (const id of targetIds) this.cache.delete(id);
     } catch (e) {
-      this.rollbackJournal(ops);
       this.finishJournal(ops);
       for (const dir of stagedCleanup) {
         try { if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
@@ -1278,7 +1375,12 @@ export class Store {
     const tmp = file + ".tmp-" + tempSuffix();
     fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n");
     try { fs.chmodSync(tmp, 384); } catch { /* best effort */ }
+    try {
+      const fd = fs.openSync(tmp, "r");
+      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    } catch { /* durability best effort where unsupported */ }
     fs.renameSync(tmp, file);
+    this.syncDir(path.dirname(file));
   }
 
   private writeLog(file: string, entries: unknown[]): void {

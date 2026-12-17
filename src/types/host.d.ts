@@ -101,6 +101,9 @@ declare module "node:fs" {
     mkdtempSync(prefix: string): string;
     statSync(path: string): Stats;
     unlinkSync(path: string): void;
+    openSync(path: string, flags: string): number;
+    fsyncSync(fd: number): void;
+    closeSync(fd: number): void;
   };
   export default fs;
 }

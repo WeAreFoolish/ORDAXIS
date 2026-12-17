@@ -119,12 +119,18 @@ $ORDAXIS_DATA (default ~/.local/share/ordaxis; precompiled binary runtime cache:
   session.json                     program, unit, depth, language, note, selected, last run
 ```
 
-Writes use a temporary file and `rename`, so a crash cannot leave a half-written
-head. Revisions are immutable; `graph.revert` copies an old revision forward as a
-new head. The seed programs in `graphs/` are copied on first start. An untouched single-revision seed is upgraded when the bundled
-seed changes; invalid human/agent-authored histories are preserved, while
-legacy seed/graph-only histories are migrated and quarantined. Valid programs
-with user/agent/graph revisions are left alone.
+Writes use a temporary file, fsync and `rename`, so a crash cannot leave a
+half-written head. Multi-program/import/rename/delete transactions stage
+directories/files, write a journal with an explicit `preparing` or `committed`
+phase, apply the renames, fsync the committed marker, then clean up backups.
+Recovery rolls back only `preparing` journals and rolls forward (cleanup only)
+`committed` journals; legacy journal arrays are treated as `preparing`.
+Revisions are immutable; `graph.revert` copies an old revision forward as a new
+head. The seed programs in `graphs/` are copied on first start. An untouched
+single-revision seed is upgraded when the bundled seed changes; invalid
+human/agent-authored histories are preserved, while legacy seed/graph-only
+histories are migrated and quarantined. Valid programs with user/agent/graph
+revisions are left alone.
 
 `author` is one of `seed`, `human`, `agent` or `graph`. The workspace shows the
 author in the history; an agent's edit is not a different kind of object.
@@ -230,9 +236,15 @@ run, stepped and inspected like any other program.
   `isError` so an agent can distinguish a rejected edit from a transport error.
 * The workspace is Debian-only by policy. User installation supports only the
   curl installer and the precompiled Debian x86_64 binary (`scripts/build-release.sh`
-  builds a Node 26 SEA; `install.sh` verifies `SHA256SUMS`, checks
-  `/etc/os-release` and creates the desktop entry). No package-manager or
-  source-checkout install path is shipped.
+  strips a copy of Node 26 then injects a deterministic SEA with a fixed staging
+  path and per-file SHA-256 manifest; output is reproducible and pinned in
+  `release.json`; `install.sh` verifies `SHA256SUMS` case-insensitively, checks
+  `/etc/os-release` and creates the desktop entry). The binary verifies/repairs
+  its cache at startup (0700/0600), cleans older version/build caches, and
+  `--uninstall` removes runtime+cache while preserving project data.
+  `THIRD_PARTY_NOTICES.md` carries Node/V8/ICU/OpenSSL licenses. `launch`
+  retries nearby ports 7788–7817 on `EADDRINUSE`; `serve` reports a clean error.
+  No package-manager or source-checkout install path is shipped.
 * Themes are CSS variables using `color-scheme` + `light-dark()` (Minimal,
   Dark geek, Follow system, High contrast), persisted in the session; switching
   never touches a program revision.

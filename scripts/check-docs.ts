@@ -19,12 +19,14 @@ const pkg = JSON.parse(read("package.json")) as {
   packageManager?: string;
   devDependencies?: Record<string, string>;
 };
-const rel = JSON.parse(read("release.json")) as { version?: string; artifact?: string };
+const rel = JSON.parse(read("release.json")) as { version?: string; artifact?: string; sha256?: string; build?: string };
 if (!pkg.engines?.node?.includes(">=26")) fail("package.json engines.node must require Node >=26");
 if (!pkg.packageManager) fail("package.json packageManager must pin the package manager");
 if (!pkg.devDependencies?.typescript) fail("package.json must pin typescript in devDependencies");
 if (rel.version !== pkg.version) fail("release.json version differs from package.json");
 if (rel.artifact !== "ordaxis-linux-x64") fail("release.json artifact must be ordaxis-linux-x64");
+if (!/^[0-9a-f]{64}$/.test(String(rel.sha256 ?? ""))) fail("release.json must pin the 64-hex artifact sha256");
+if (!/^[0-9a-f]{16}$/.test(String(rel.build ?? ""))) fail("release.json must pin the 16-hex build id");
 if (pkg.version && /5\.4\.[01]/.test(pkg.version)) fail("package.json version is stale");
 for (const removed of ["capture", "deb", "lint:contracts"]) {
   if (pkg.scripts && removed in pkg.scripts) fail(`package.json still has removed script ${removed}`);
@@ -80,7 +82,7 @@ const collect = (dir: string, relDir = ""): void => {
     const relPath = relDir ? relDir + "/" + name : name;
     const st = fs.statSync(abs);
     if (st.isDirectory()) {
-      if (name === "node_modules" || name === ".git" || name === "dist" || name === "var") continue;
+      if (name === "node_modules" || name === ".git" || name === ".jj" || name === "dist" || name === "var") continue;
       collect(abs, relPath);
     } else if (name.endsWith(".md")) mdFiles.push(relPath);
   }
@@ -117,9 +119,11 @@ for (const required of ["https://github.com/WeAreFoolish/ORDAXIS", "ordaxis-linu
 const releaseScript = read("scripts/build-release.sh");
 if (!releaseScript.includes("--build-sea")) fail("scripts/build-release.sh must build the precompiled SEA binary");
 if (!releaseScript.includes("SHA256SUMS")) fail("scripts/build-release.sh must write SHA256SUMS");
+if (!releaseScript.includes("strip --strip-all")) fail("scripts/build-release.sh must strip the Node runtime deterministically");
+if (!releaseScript.includes("hashes")) fail("scripts/build-release.sh must embed per-file SHA-256 hashes for cache verification");
 for (const f of ["README.md", "docs/ONBOARDING.md", "MANUAL.md", "MANUAL.zh.md"]) {
   const s = read(f);
-  if (!s.includes("https://github.com/WeAreFoolish/ORDAXIS")) fail(`${f}: missing placeholder repository URL`);
+  if (!s.includes("https://github.com/WeAreFoolish/ORDAXIS")) fail(`${f}: missing public repository URL`);
   if (!/ordaxis-linux-x64|precompiled binary|预编译/i.test(s)) fail(`${f}: missing precompiled binary installation method`);
   if (/make install|build-deb\.sh|dpkg -i|sudo \.\/uninstall\.sh|\.\/bin\/ordaxis|\.\/install\.sh/.test(s)) fail(`${f}: advertises a removed alternate install method`);
   if (!/curl -fsSL/.test(s)) fail(`${f}: missing curl installer method`);
@@ -151,7 +155,17 @@ if (!app.includes('applyTheme') || !app.includes('"theme"')) fail("src/web/app.t
 const rulesSrc = read("src/kernel/rules.ts");
 if (!rulesSrc.includes('"minimal", "dark", "system", "contrast"')) fail("src/kernel/rules.ts missing theme list");
 
-// Client/server payload contracts must stay aligned.
+// Client/server payload contracts must stay aligned by field name AND type,
+// including optionality and nested inline shapes.
+function normalizeType(t: string): string {
+  return t
+    .replace(/\bLang\b/g, '"en"|"zh"')
+    .replace(/\bI18n\b/g, "{en:string;zh:string}")
+    .replace(/\s+/g, " ")
+    .replace(/\s*([|&{}()\[\]<>,:;?])\s*/g, "$1")
+    .replace(/;+$/, "")
+    .trim();
+}
 function fields(src: string, name: string): string[] | null {
   const re = new RegExp(`interface\\s+${name}\\s*\\{([\\s\\S]*?)\\n\\}`);
   const m = re.exec(src);
@@ -163,8 +177,8 @@ function fields(src: string, name: string): string[] | null {
     const line = rawLine.trim();
     if (!line || line.startsWith("//")) continue;
     if (depth === 0) {
-      const fm = /^([A-Za-z_$][\w$]*)\??\s*:/.exec(line);
-      if (fm) out.push(fm[1] as string);
+      const fm = /^([A-Za-z_$][\w$]*)(\??)\s*:\s*(.+?)\s*;?$/.exec(line);
+      if (fm) out.push(`${fm[1]}${fm[2] ?? ""}:${normalizeType(fm[3] as string)}`);
     }
     for (const ch of line) {
       if (ch === "{" || ch === "[" || ch === "(") depth += 1;
@@ -178,8 +192,10 @@ const contractPairs: [string, string, string?][] = [
   ["src/kernel/layout.ts", "Port"],
   ["src/kernel/layout.ts", "LayoutNode"],
   ["src/kernel/layout.ts", "LayoutEdge"],
+  ["src/kernel/layout.ts", "OverviewUnit"],
   ["src/kernel/layout.ts", "Overview"],
   ["src/kernel/layout.ts", "LayoutResult", "LaidOut"],
+  ["src/kernel/machine.ts", "FrameView"],
   ["src/kernel/machine.ts", "RunState"],
   ["src/kernel/conformance.ts", "SelfCheckItem"],
   ["src/kernel/store.ts", "SessionState", "Session"],
@@ -195,7 +211,13 @@ for (const [file, name, clientName] of contractPairs) {
     violations.push(`${name}: server [${server.join(",")}] != client [${client.join(",")}]`);
   }
 }
-if (!/interface OverviewUnit[\s\S]*?missing\?\s*:\s*boolean/.test(app)) violations.push("OverviewUnit: missing optional missing field");
+// Onboarding instructions must quote labels that actually exist in the UI.
+const onboarding = read("docs/ONBOARDING.md");
+if (!onboarding.includes("add · int/add")) fail("docs/ONBOARDING.md must quote the actual picker label add · int/add");
+if (onboarding.includes("int/add(left: Int, right: Int) → Int` (addition)")) fail("docs/ONBOARDING.md quotes a picker label the UI does not render");
+if (onboarding.includes("click the `core/print` item")) fail("docs/ONBOARDING.md must quote the rendered print line · core/print picker label");
+if (!onboarding.includes("print line · core/print")) fail("docs/ONBOARDING.md must quote the actual print line · core/print picker label");
+if (!onboarding.includes("**English title:**")) fail("docs/ONBOARDING.md must quote the actual English title field label");
 
 // CI must run the Debian-only checks inside Debian with pinned npm lockfile.
 const ci = read(".github/workflows/ci.yml");
@@ -212,11 +234,18 @@ try {
   fail("package-lock.json is not valid JSON");
 }
 
-const git = spawnSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" });
-if (git.status !== 0) fail("git status is unavailable; a git checkout is required for release checks");
-else if (git.stdout.trim()) fail(`working tree is dirty: ${git.stdout.trim().split("\n").slice(0, 6).join(" · ")}`);
+const isJj = fs.existsSync(path.join(ROOT, ".jj"));
+if (isJj) {
+  const jj = spawnSync("jj", ["diff", "--summary"], { cwd: ROOT, encoding: "utf8" });
+  if (jj.status !== 0) fail("jj status is unavailable; a jj checkout is required for release checks");
+  else if (jj.stdout.trim()) fail(`working tree is dirty: ${jj.stdout.trim().split("\n").slice(0, 6).join(" · ")}`);
+} else {
+  const git = spawnSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" });
+  if (git.status !== 0) fail("git status is unavailable; a jj or git checkout is required for release checks");
+  else if (git.stdout.trim()) fail(`working tree is dirty: ${git.stdout.trim().split("\n").slice(0, 6).join(" · ")}`);
+}
 
-for (const f of [".nvmrc", "LICENSE", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", ".github/workflows/ci.yml", "package-lock.json", "install.sh", "scripts/build-release.sh", "docs/PRIVACY.md", "docs/VISION.md", "docs/ONBOARDING.md"]) {
+for (const f of [".nvmrc", "LICENSE", "THIRD_PARTY_NOTICES.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", ".github/workflows/ci.yml", "package-lock.json", "install.sh", "scripts/build-release.sh", "docs/PRIVACY.md", "docs/VISION.md", "docs/ONBOARDING.md"]) {
   if (!fs.existsSync(path.join(ROOT, f))) fail(`missing governance file ${f}`);
 }
 

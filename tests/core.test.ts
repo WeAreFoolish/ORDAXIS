@@ -1478,6 +1478,95 @@ test("store: owner-liveness lock reclaim, journal rollback and locked head repai
   }
 });
 
+test("store: journal phases roll forward committed and roll back preparing; rename/delete/move recovery", () => {
+  const { dir } = tempStore();
+  try {
+    const staging = path.join(dir, "staging");
+    const host = path.join(dir, "host");
+    fs.mkdirSync(staging, { recursive: true });
+    fs.mkdirSync(host, { recursive: true });
+    const dest = path.join(host, "state.json");
+    const tmp = path.join(staging, "state-tmp");
+    const backup = path.join(staging, "state-old");
+    const journal = path.join(staging, "journal.json");
+    const ops = [{ kind: "file", dest: "host/state.json", tmp: "staging/state-tmp", backup: "staging/state-old", hadOld: true }];
+
+    // Phase preparing + applied: recovery rolls back to old.
+    fs.writeFileSync(dest, "{\"v\":1}\n");
+    fs.writeFileSync(tmp, "{\"v\":2}\n");
+    fs.renameSync(dest, backup);
+    fs.renameSync(tmp, dest);
+    fs.writeFileSync(journal, JSON.stringify({ format: "ordaxis/journal@1", phase: "preparing", ops }));
+    let s = new Store(dir, GRAPHS);
+    s.init();
+    assert.equal(fs.readFileSync(dest, "utf8"), "{\"v\":1}\n");
+    assert.equal(fs.existsSync(backup), false);
+    assert.equal(fs.existsSync(journal), false);
+
+    // Phase committed + applied: recovery rolls forward cleanup and keeps new.
+    fs.writeFileSync(dest, "{\"v\":1}\n");
+    fs.writeFileSync(tmp, "{\"v\":3}\n");
+    fs.renameSync(dest, backup);
+    fs.renameSync(tmp, dest);
+    fs.writeFileSync(journal, JSON.stringify({ format: "ordaxis/journal@1", phase: "committed", ops }));
+    s = new Store(dir, GRAPHS);
+    s.init();
+    assert.equal(fs.readFileSync(dest, "utf8"), "{\"v\":3}\n");
+    assert.equal(fs.existsSync(backup), false);
+    assert.equal(fs.existsSync(journal), false);
+
+    // Committed cleanup crash after backup removal: never restores old.
+    fs.writeFileSync(dest, "{\"v\":4}\n");
+    fs.writeFileSync(journal, JSON.stringify({ format: "ordaxis/journal@1", phase: "committed", ops }));
+    s = new Store(dir, GRAPHS);
+    s.init();
+    assert.equal(fs.readFileSync(dest, "utf8"), "{\"v\":4}\n");
+    assert.equal(fs.existsSync(journal), false);
+
+    // Rename crash before new install: retire rollback restores old dir, removes staged new.
+    const oldDir = path.join(dir, "programs", "ren-src");
+    const newDir = path.join(dir, "programs", "ren-dst");
+    const newStage = path.join(staging, "ren-new");
+    const oldBackup = path.join(staging, "ren-old");
+    fs.mkdirSync(oldDir, { recursive: true });
+    fs.writeFileSync(path.join(oldDir, "marker"), "old");
+    fs.mkdirSync(newStage, { recursive: true });
+    fs.writeFileSync(path.join(newStage, "marker"), "new");
+    fs.renameSync(oldDir, oldBackup);
+    fs.writeFileSync(journal, JSON.stringify({ format: "ordaxis/journal@1", phase: "preparing", ops: [
+      { kind: "retire", from: "programs/ren-src", to: "staging/ren-old" },
+      { kind: "dir", oldDir: "programs/ren-dst", stageDir: "staging/ren-new", backupDir: "staging/ren-old2", hadOld: false },
+    ] }));
+    s = new Store(dir, GRAPHS);
+    s.init();
+    assert.equal(fs.readFileSync(path.join(oldDir, "marker"), "utf8"), "old");
+    assert.equal(fs.existsSync(newDir), false);
+    assert.equal(fs.existsSync(newStage), false);
+
+    // Committed trash move: recovery keeps the trash destination and never restores old.
+    fs.mkdirSync(path.join(dir, "trash"), { recursive: true });
+    fs.renameSync(oldDir, path.join(dir, "trash", "ren-src-x"));
+    fs.writeFileSync(journal, JSON.stringify({ format: "ordaxis/journal@1", phase: "committed", ops: [
+      { kind: "move", from: "programs/ren-src", to: "trash/ren-src-x" },
+    ] }));
+    s = new Store(dir, GRAPHS);
+    s.init();
+    assert.equal(fs.existsSync(oldDir), false);
+    assert.equal(fs.existsSync(path.join(dir, "trash", "ren-src-x", "marker")), true);
+
+    // Legacy array journals still roll back.
+    fs.writeFileSync(dest, "{\"v\":5}\n");
+    fs.writeFileSync(backup, "{\"v\":4}\n");
+    fs.writeFileSync(journal, JSON.stringify(ops));
+    s = new Store(dir, GRAPHS);
+    s.init();
+    assert.equal(fs.readFileSync(dest, "utf8"), "{\"v\":4}\n");
+    assert.equal(fs.existsSync(journal), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("refactoring: diff impact, rename references/session, noncontiguous diff, atomic commits", async () => {
   const { diffPrograms } = await import("../src/kernel/diff.ts");
   const base = program([

@@ -22,8 +22,9 @@ undo, and nothing runs on a timer.
 
 ## Step 1 — Install ORDAXIS (choose one method)
 
-ORDAXIS runs on Debian GNU/Linux on a 64-bit computer (`x86_64`). You only need
-one of the two methods below.
+ORDAXIS runs on Debian GNU/Linux on a 64-bit computer (`x86_64`, glibc 2.28+;
+built and verified on Debian sid/forky). You only need one of the two methods
+below.
 
 ### Method A — curl installer (easiest)
 
@@ -39,12 +40,14 @@ one of the two methods below.
 
 The installer takes care of downloading the precompiled binary, checking its
 SHA-256 checksum, and creating the menu entry. It does not need Node.js.
+The binary keeps its temporary runtime files in a verified cache under
+`~/.cache/ordaxis/` and your projects in `~/.local/share/ordaxis/`; the
+uninstall command removes only the program and cache, never your projects.
 
-> **Placeholder URL:** `https://github.com/WeAreFoolish/ORDAXIS` is where the
-> project will live, but the public repository/releases are not published yet.
-> If the download fails with “Could not download”, that is why. You can build
-> the same binary from source with a developer (see `CONTRIBUTING.md`) or use
-> the binary someone built for you.
+> **Trouble downloading?** The public repository and releases live at
+> `https://github.com/WeAreFoolish/ORDAXIS`. If your network blocks GitHub,
+> retry on another connection or build the same binary from source with
+> `CONTRIBUTING.md`.
 
 ### Method B — precompiled binary (no installer)
 
@@ -68,7 +71,9 @@ back in (or run `~/.local/bin/ordaxis launch` in a terminal).
 
 ## Step 2 — Open the workspace and look around
 
-After launching, your browser opens `http://127.0.0.1:7787` (or a nearby port).
+After launching, your browser opens `http://127.0.0.1:7787`. If that port is
+already busy, `launch` automatically tries the next free port in the range
+7788–7817, prints the address it chose, and opens that address in your browser.
 You should see:
 
 * **Top bar:** ORDAXIS, the program title, `L0 L1 L2 L3`, language, theme
@@ -128,7 +133,8 @@ the workspace looks.
 1. In the left column under **Exercises**, click **Exercise 1**.
 2. You will see one dashed **blank** icon in the drawing. Click it.
 3. In the right-hand Inspector, find the **Fill the blank** operator list.
-4. Choose `int/add(left: Int, right: Int) → Int` (addition).
+4. Choose **`add · int/add`** (addition). After you choose it, the Inspector
+   also shows the full signature `int/add(left: Int, right: Int) → Int`.
 5. The blank becomes a normal addition icon.
 6. Click **Run the checks** (in the Inspector).
 7. **Expected result:** a green message **All checks passed**. The output area
@@ -145,14 +151,14 @@ This creates a program that prints a greeting. It takes about two minutes.
 1. In the right-hand Inspector, scroll to the top and click **New program**.
 2. Fill in:
    * **id:** `hello`
-   * **title:** `Hello`
+   * **English title:** `Hello`
    * **Chinese title:** `你好` (any Chinese text is fine; the app is bilingual)
 3. Click **Create**. Your new empty program opens with one main unit containing
    a Return icon.
 4. Click the last icon in the drawing (the one with the return arrow) so it is
    selected.
 5. In the Inspector, click **Insert a step**.
-6. In the operator picker, type `core/print` and click the `core/print` item.
+6. In the operator picker, type `core/print` and click the **`print line · core/print`** item.
 7. In the Inspector, set the **value** expression:
    * choose **literal**,
    * choose **text**,
@@ -217,13 +223,13 @@ menus and buttons.
 
 | What you see | What to do |
 | - | - |
-| Installer says “Could not download” | The public repository URL is a placeholder until releases are published; use a binary built locally or wait for the release. |
+| Installer says “Could not download” | Check your network connection to GitHub and retry; if GitHub is blocked, use the binary method or build locally with `CONTRIBUTING.md`. |
 | Installer says “Debian GNU/Linux only” | This build currently supports Debian x86_64 only. |
-| Browser does not open after `launch` | Read the terminal output for the local `http://127.0.0.1:...` address and paste it into your browser. |
+| Browser does not open after `launch` | Read the terminal output for the `workspace http://127.0.0.1:...` address (it may be a nearby port if 7787 was busy) and paste it into your browser. |
 | “command not found” for `ordaxis` | Use the full path: `~/.local/bin/ordaxis launch`, or add `~/.local/bin` to your PATH. |
 | The page is blank or shows an error | Reload the page. If it persists, run `~/.local/bin/ordaxis doctor` and include its output in a report. |
 | I want to start over | Use **History** / **Undo** inside a program, or **Reset** for runs. Deleting a program asks for confirmation and can keep a recoverable copy in `trash/`. |
-| I want to remove the app | Run the curl installer with `--uninstall` (see README); your projects and notes stay in `~/.local/share/ordaxis`. |
+| I want to remove the app | Run the curl installer with `--uninstall` (see README); the program and its runtime cache are removed, while your projects and notes stay in `~/.local/share/ordaxis`. |
 | Text is too small | Press **Aa** to enlarge, **Focus** to hide side panels, or switch to **High contrast**. |
 | Too much on screen | Press **Calm**. It hides metadata and advanced panels; press again to restore. |
 

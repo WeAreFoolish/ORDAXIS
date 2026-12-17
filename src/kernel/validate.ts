@@ -463,7 +463,7 @@ export function checkProgram(raw: Program | unknown): CheckResult {
   for (const u of p.units) {
     if (seenUnits.has(u.id)) err(c, "E-UNIT-DUP", "W1", `duplicate unit ${u.id}`, `重复的过程 ${u.id}`);
     seenUnits.add(u.id);
-    if (!/^[a-z][a-z0-9-]*$/i.test(u.id)) err(c, "E-UNIT-ID", "W1", `invalid unit id ${u.id}`, `非法过程名 ${u.id}`, u.id);
+    if (!/^[a-z][a-z0-9-]*$/i.test(u.id)) err(c, "E-UNIT-ID", "W1", `invalid unit id ${u.id}; expected letters, digits and hyphens starting with a letter (e.g. sum-1)`, `非法过程名 ${u.id}；应使用字母、数字和连字符并以字母开头（例如 sum-1）`, u.id);
     if (!u.title || typeof u.title.en !== "string" || typeof u.title.zh !== "string") {
       err(c, "E-UNIT-TITLE", "W1", `unit ${u.id} has no bilingual title`, `过程 ${u.id} 缺少双语标题`, u.id);
     }
@@ -484,7 +484,7 @@ export function checkProgram(raw: Program | unknown): CheckResult {
   for (const id of ids) {
     if (seenBlocks.has(id)) err(c, "E-BLOCK-DUP", "W2", `duplicate icon id ${id}`, `重复的图标编号 ${id}`);
     seenBlocks.add(id);
-    if (!/^[A-Za-z][A-Za-z0-9_.-]*$/.test(id)) err(c, "E-BLOCK-ID", "W2", `invalid icon id ${id}`, `非法图标编号 ${id}`);
+    if (!/^[A-Za-z][A-Za-z0-9_.-]*$/.test(id)) err(c, "E-BLOCK-ID", "W2", `invalid icon id ${id}; expected a letter followed by letters, digits, _ . or - (e.g. a1)`, `非法图标编号 ${id}；应以字母开头并只含字母、数字、_ . -（例如 a1）`);
   }
 
   for (const u of p.units) checkUnit(c, u);

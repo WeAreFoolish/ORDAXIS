@@ -5,7 +5,7 @@
 
 ## 1. 启动
 
-ORDAXIS 仅支持两种安装方式（仓库地址 `https://github.com/WeAreFoolish/ORDAXIS` 目前为占位，发布前请用下方占位链接）：
+ORDAXIS 仅支持两种安装方式（仓库：`https://github.com/WeAreFoolish/ORDAXIS`）：
 
 ```bash
 # 方式一：curl 安装脚本
@@ -16,7 +16,7 @@ chmod +x ordaxis-linux-x64
 ./ordaxis-linux-x64 launch
 ```
 
-安装后双击应用菜单里的 **ORDAXIS** 图标，或运行 `~/.local/bin/ordaxis launch`，无需打开终端。
+安装后双击应用菜单里的 **ORDAXIS** 图标，或运行 `~/.local/bin/ordaxis launch`，无需打开终端。若 7787 端口被占用，`launch` 会自动尝试 7788–7817 的邻近端口，并打开实际选中的地址。预编译二进制会把运行时文件解压到 `~/.cache/ordaxis/<version>-<build>/`（启动时校验每个文件的 SHA-256，发现篡改或缺失会自动重新解压）；`--uninstall` 会删除程序与运行时缓存，但保留 `~/.local/share/ordaxis` 中的项目与备注。
 
 然后在浏览器打开终端里显示的地址（默认
 `http://127.0.0.1:7787`）。停止时在终端按 `Ctrl+C`。
@@ -78,10 +78,10 @@ ordaxis delete ID --yes                    # 删除一个程序（可加 --trash
 | 现象 | 处理 |
 | - | - |
 | `command not found` | 使用 `~/.local/bin/ordaxis launch`，或把 `~/.local/bin` 加入 PATH |
-| 端口被占用 | 打开已运行的地址，或按 `Ctrl+C` 停止旧终端后重试 |
+| 端口被占用 | `ordaxis launch` 会自动改用邻近空闲端口；若使用 `serve --port`，请换一个 `--port` 或停止占用端口的进程 |
 | 页面空白 | 等三秒刷新；确认终端里显示 “ready” |
 | 想回到旧版本 | 检查器“历史”里选择“恢复到此版本”，或按 `Ctrl+Z` 撤销 |
 | 事情太杂、看不进去 | 按“专注”或“平静模式”，回到 L1，只按一次“下一步” |
 | 必须马上离开 | 在“我停在哪里”写一行并保存，关闭标签页即可 |
 
-数据目录：`~/.local/share/ordaxis`（可用 `ORDAXIS_DATA` 覆盖）。
+数据目录：`~/.local/share/ordaxis`（可用 `ORDAXIS_DATA` 覆盖）。运行时缓存：`~/.cache/ordaxis/`（`--uninstall` 会清理）。

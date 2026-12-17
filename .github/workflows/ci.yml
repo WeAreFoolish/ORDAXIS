@@ -10,7 +10,7 @@ jobs:
       - name: Install Debian base packages
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git chromium xdg-utils
+          apt-get install -y --no-install-recommends ca-certificates curl git chromium xdg-utils binutils file
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:

@@ -18,13 +18,17 @@ npm run release                  # build dist/ordaxis-linux-x64 + SHA256SUMS loc
 
 `scripts/verify.ts` makes missing deliverables and a failing gate a hard failure;
 every reported detail is computed from the actual outcome. It verifies the clean
-git worktree, documents/contracts, tests, build release binary into temp, tests
-the curl installer via a local release mirror (checksum + install + uninstall),
-and asserts that `release.json` and `dist/` are unchanged by verification. The
-release number is read from `package.json` and the baseline spec version from
-the bundled `docs/ORDAXIS_PRODUCT_SPEC_V5.4.2_EN.txt` through
-`src/kernel/version.ts`; `/health`, MCP `serverInfo`, the self-model, manuals and
-release metadata all agree on **5.4.2 / V5.4.2**.
+jj working copy (or git checkout in CI), document/type contracts, tests, builds
+the release binary twice in temp to assert byte-identical stripped output and
+the pinned `release.json` SHA-256/build id, tests cache tamper/re-extraction,
+occupied-port launch fallback and clean `serve` error, tests the curl installer
+via a local release mirror (case-insensitive checksum, install, uninstall
+removing runtime+cache, data retention, mismatch refusal), and asserts that
+`release.json` and `dist/` are unchanged by verification. The release number is
+read from `package.json` and the baseline spec version from the bundled
+`docs/ORDAXIS_PRODUCT_SPEC_V5.4.2_EN.txt` through `src/kernel/version.ts`;
+`/health`, MCP `serverInfo`, the self-model, manuals and release metadata all
+agree on **5.4.2 / V5.4.2**.
 
 ## Vision, scope and current limits
 
@@ -39,8 +43,11 @@ remediation notes live in [CHANGELOG.md](../CHANGELOG.md).
 
 * The store uses an inter-process lock with owner PID/token metadata (no
   busy-spin; async HTTP lock wait), revalidates cached records against disk
-  head/log signatures, and stages multi-program/import commits through a recovery
-  journal with startup rollback and locked head repair.
+  head/log signatures, and stages multi-program/import/rename/delete commits
+  through a phase-aware recovery journal (preparing → apply → durable committed
+  → cleanup). Startup rolls back preparing transactions, rolls forward
+  committed ones, and repairs locked heads; crash probes cover each phase and
+  legacy journal rollback.
 * `graph.read`/store getters return cloned graphs, and cached derived payloads
   (`checkOf`, layout) are serialized snapshots returned independently, so
   mutation through a returned object cannot corrupt store, checks or drawings.
@@ -48,10 +55,14 @@ remediation notes live in [CHANGELOG.md](../CHANGELOG.md).
   `graph_delete`, workspace Delete program) refuses reserved ids, requires
   explicit confirmation, removes revisions and session references, and can keep
   an explicit recoverable copy under `trash/`.
-* `verify.ts` checks the worktree is clean, release binary builds and runs,
-  curl installer verifies checksum and installs/uninstalls cleanly; docs gate
-  checks referenced files, install-method policy, privacy claims -> real API
-  methods, CI platform/toolchain/lockfile and client/server payload contracts.
+* `verify.ts` checks the jj/git worktree is clean, release binary builds twice
+  reproducibly/stripped and matches `release.json` pin, cache integrity
+  re-extracts tampered files with 0700/0600 modes, launch falls back on a busy
+  port while serve errors cleanly, curl installer verifies checksum
+  case-insensitively and uninstalls runtime+cache while keeping data; docs gate
+  checks referenced files, install policy, privacy claims -> real API methods,
+  CI/toolchain/lockfile and client/server payload contracts including field
+  types/nested shapes (11 interfaces).
 * Server-assigned revision authors: HTTP edits are `human`, MCP edits are
   `agent`; data directories are 0700 and files 0600; CSP/frame headers and SSE
   heartbeat/backpressure are enabled.
@@ -74,7 +85,7 @@ remediation notes live in [CHANGELOG.md](../CHANGELOG.md).
 | 6 | Human–agent collaboration | Workspace `/api/call`, CLI and MCP (`tools/list`, `tools/call`, stdio and HTTP) share one dispatcher; `project_search`, `project_refactor`, `graph_diff`, `graph_rename`, `graph_delete` are agent tools; agent revisions appear via SSE; entry args validated; reserved `system` rejected. |
 | 7 | Controlled TypeScript foundation | `scripts/check-controlled.ts` runs strict `tsc` and scans all `src/`, `tests/`, `scripts/` including the gate itself; subset summary lives in `CONTRIBUTING.md`. |
 | 8 | Graph-native unified semantics | Store, checker, layout, machine, patch, diff, API and MCP read the same `ordaxis/graph@1` object. Sanitizer rejects unknown/malformed fields so `programHash == check.hash == layout.hash`; unreachable code rejected; refactoring operations are validated atomically on clones. |
-| 9 | Debian-only | User installation is strictly two methods: curl installer (`install.sh`, placeholder repo URL, SHA-256 verified precompiled binary, desktop entry, `--uninstall`) and direct precompiled binary download (`ordaxis-linux-x64`, Node 26 SEA built by `scripts/build-release.sh`). No package-manager or source-checkout install path is advertised. `install.sh` requires exact `ID=debian` + x86_64. |
+| 9 | Debian-only | User installation is strictly two methods: curl installer (`install.sh`, published repo `https://github.com/WeAreFoolish/ORDAXIS`, SHA-256 verified precompiled binary, desktop entry, `--uninstall` removing runtime+cache) and direct precompiled binary download (`ordaxis-linux-x64`, stripped reproducible Node 26 SEA built by `scripts/build-release.sh`, pinned checksum/build in `release.json`, SHA-256-verified cache). No package-manager or source-checkout install path is advertised. `install.sh` requires exact `ID=debian` + x86_64; glibc 2.28+; tested on Debian sid/forky. |
 | 10 | Bipolar-friendly | Default L1, single **Next step**, **Calm mode**, Focus, **Aa**, persistent note/resume card, interruption-safe active-time budget, undo/history/revert, safe replay refusal, plain-language diagnostics, bilingual UI, zero-coding onboarding (`docs/ONBOARDING.md`), switchable Minimal/Dark geek/System/High-contrast themes, visual optimizer/refactor/delete actions, and privacy/data handling. Target-user outcome data is honestly insufficient. |
 
 ## Additional bipolar-friendly / vision improvements
